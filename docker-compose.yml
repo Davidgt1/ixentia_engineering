@@ -27,6 +27,7 @@ services:
       dockerfile: infra/docker/Dockerfile.certs
     volumes:
       - tls:/certs
+      - jwt:/jwt
     networks: []
     restart: "no"
 
@@ -71,6 +72,13 @@ services:
       SSL_KEYFILE: /certs/identity-service.key
       DB_SSL: "true"
       DATABASE_URL: postgresql+asyncpg://identity_user:${IDENTITY_DB_PASSWORD:-CHANGE_ME}@postgres:5432/identity_db
+      JWT_PRIVATE_KEY_PATH: /run/secrets/jwt.key
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-}
+      BOOTSTRAP_ORG_NAME: ${BOOTSTRAP_ORG_NAME:-Ixentia Demo}
+    volumes:
+      - tls:/certs:ro
+      - jwt:/run/secrets:ro
     networks:
       - app
       - data
@@ -386,6 +394,7 @@ services:
 
 volumes:
   tls:
+  jwt:
   postgres-data:
   redis-data:
   rabbit-data:

@@ -1,10 +1,8 @@
 #!/bin/sh
 set -eu
 OUT="${1:-/certs}"
-if [ -f "$OUT/ca.crt" ]; then
-  echo "CA interna ya presente"
-  exit 0
-fi
+JWT_DIR="${JWT_DIR:-/jwt}"
+if [ ! -f "$OUT/ca.crt" ]; then
 mkdir -p "$OUT"
 openssl genrsa -out "$OUT/ca.key" 4096
 openssl req -x509 -new -nodes -key "$OUT/ca.key" -sha256 -days 3650 \
@@ -59,3 +57,13 @@ chmod 644 "$OUT"/*.crt
 chmod 644 "$OUT"/*.key
 chmod 600 "$OUT/ca.key"
 echo "certificados internos generados"
+else
+  echo "CA interna ya presente"
+fi
+
+if [ -d "$JWT_DIR" ] && [ ! -f "$JWT_DIR/jwt.key" ]; then
+  openssl genrsa -out "$JWT_DIR/jwt.key" 2048
+  openssl rsa -in "$JWT_DIR/jwt.key" -pubout -out "$OUT/jwt.pub"
+  chmod 644 "$JWT_DIR/jwt.key" "$OUT/jwt.pub"
+  echo "claves JWT generadas"
+fi

@@ -3,6 +3,7 @@ services:
     volumes:
       - ./apps/identity-service:/app
       - tls:/certs:ro
+      - jwt:/run/secrets:ro
   project-service:
     volumes:
       - ./apps/project-service:/app
