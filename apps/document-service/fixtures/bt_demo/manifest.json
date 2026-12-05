@@ -1,0 +1,11 @@
+{
+  "project": "BT demo",
+  "note": "Documentos ficticios. El texto no es un proyecto real ni una instruccion para el modelo.",
+  "documents": [
+    {
+      "name": "memoria_bt_demo.pdf",
+      "expected_terms": ["cuadro general", "circuito alumbrado"],
+      "mock": true
+    }
+  ]
+}

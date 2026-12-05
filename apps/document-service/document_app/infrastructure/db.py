@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import os
+from collections.abc import AsyncIterator
+
+from ixentia_sdk.db import make_async_engine
+from ixentia_sdk.outbox import OutboxBase
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from document_app.infrastructure.models import Base
+
+_engine = None
+_session_factory = None
+
+
+def database_url() -> str:
+    return os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./.pytest-db/document.db")
+
+
+def session_factory() -> async_sessionmaker[AsyncSession]:
+    global _engine, _session_factory
+    if _session_factory is None:
+        url = database_url()
+        if url.startswith("sqlite"):
+            os.makedirs(".pytest-db", exist_ok=True)
+        _engine = make_async_engine(url)
+        _session_factory = async_sessionmaker(_engine, expire_on_commit=False)
+    return _session_factory
+
+
+def _require_engine():
+    session_factory()
+    if _engine is None:
+        raise RuntimeError("motor no inicializado")
+    return _engine
+
+
+async def init_db() -> None:
+    async with _require_engine().begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+        await connection.run_sync(OutboxBase.metadata.create_all)
+        if connection.dialect.name != "postgresql":
+            return
+        await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        await connection.execute(text("ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding_vec vector(32)"))
+        await connection.execute(text("ALTER TABLE documents ENABLE ROW LEVEL SECURITY"))
+        await connection.execute(text("ALTER TABLE documents FORCE ROW LEVEL SECURITY"))
+        await connection.execute(text("DROP POLICY IF EXISTS tenant_documents ON documents"))
+        await connection.execute(
+            text(
+                "CREATE POLICY tenant_documents ON documents "
+                "USING (tenant_id = current_setting('app.tenant_id', true)) "
+                "WITH CHECK (tenant_id = current_setting('app.tenant_id', true))"
+            )
+        )
+
+
+async def reset_db() -> None:
+    async with _require_engine().begin() as connection:
+        await connection.run_sync(Base.metadata.drop_all)
+        await connection.run_sync(OutboxBase.metadata.drop_all)
+    await init_db()
+
+
+async def get_session() -> AsyncIterator[AsyncSession]:
+    async with session_factory()() as session:
+        yield session
+
+
+async def bind_tenant(session: AsyncSession, tenant_id: str) -> None:
+    if session.get_bind().dialect.name == "postgresql":
+        await session.execute(text("SELECT set_config('app.tenant_id', :tenant, true)"), {"tenant": tenant_id})
