@@ -1,0 +1,32 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, HTTPException, Request
+from ixentia_sdk.http import SsrfError
+from pydantic import BaseModel, ConfigDict, Field
+
+from integration_app.application.caneco import CanecoBTAdapter
+
+router = APIRouter()
+ADAPTER = CanecoBTAdapter()
+
+
+class JobIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_code: str = Field(min_length=1, max_length=64)
+    callback_url: str | None = Field(default=None, max_length=300)
+
+
+def _principal(request: Request) -> dict:
+    user = getattr(request.state, "user", None)
+    if not isinstance(user, dict):
+        raise HTTPException(status_code=401, detail="No autorizado")
+    return user
+
+
+@router.post("/api/v1/integrations/caneco/jobs", status_code=201)
+async def caneco_job(body: JobIn, request: Request) -> dict:
+    _principal(request)
+    try:
+        return ADAPTER.submit(body.project_code, body.callback_url)
+    except SsrfError as exc:
+        raise HTTPException(status_code=422, detail="Datos no validos") from exc
