@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Ixentia Caneco mock
+  version: 0.1.0
+  description: Contrato interno de Ixentia Engineering. No es una API de ALPI.
+paths:
+  /mock/caneco/v1/projects:
+    get:
+      operationId: listCanecoProjects
+      responses:
+        "200":
+          description: Lista mock
+  /mock/caneco/v1/projects/{project_id}:
+    get:
+      operationId: getCanecoProject
+      parameters:
+        - in: path
+          name: project_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Proyecto mock
+  /mock/caneco/v1/projects/{project_id}/circuits:
+    get:
+      operationId: listCanecoCircuits
+      parameters:
+        - in: path
+          name: project_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Circuitos mock
+  /mock/caneco/v1/projects/{project_id}/calculation-runs:
+    post:
+      operationId: createCanecoCalculation
+      parameters:
+        - in: path
+          name: project_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Resultado de fixture, sin calculo real

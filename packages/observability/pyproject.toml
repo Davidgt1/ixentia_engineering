@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ixentia-observability"
+version = "0.1.0"
+requires-python = ">=3.12"
+description = "Logs JSON con request id para Ixentia Engineering"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ixentia_obs*"]

@@ -1,0 +1,30 @@
+{
+  "id": "CBT-DEMO-001",
+  "name": "Oficinas demo BT",
+  "mock": true,
+  "provider_mode": "MOCK",
+  "is_real_calculation": false,
+  "engine": "IXENTIA_MOCK_ONLY",
+  "circuits": [
+    {
+      "tag": "C1",
+      "description": "Alumbrado planta baja (dato ficticio)",
+      "voltage_v": 230,
+      "phases": 1,
+      "power_w": 1500,
+      "length_m": 25
+    },
+    {
+      "tag": "C2",
+      "description": "Climatizacion planta primera (dato ficticio)",
+      "voltage_v": 400,
+      "phases": 3,
+      "power_w": 12000,
+      "length_m": 40
+    }
+  ],
+  "fixture_results": {
+    "C1": {"section_mm2": 1.5, "drop_percent": 1.2, "source": "fixture"},
+    "C2": {"section_mm2": 6.0, "drop_percent": 2.1, "source": "fixture"}
+  }
+}

@@ -1,0 +1,51 @@
+openapi: 3.0.3
+info:
+  title: Ixentia Menfis GO mock
+  version: 0.1.0
+  description: Contrato interno de Ixentia Engineering. No es una API de Prosoft.
+paths:
+  /mock/menfis-go/v1/budgets:
+    get:
+      operationId: listBudgets
+      responses:
+        "200":
+          description: Lista mock
+  /mock/menfis-go/v1/budgets/{budget_id}:
+    get:
+      operationId: getBudget
+      parameters:
+        - in: path
+          name: budget_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Presupuesto mock
+  /mock/menfis-go/v1/budgets/{budget_id}/exports/bc3:
+    get:
+      operationId: exportBc3
+      parameters:
+        - in: path
+          name: budget_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: BC3 sintetico
+  /mock/menfis-go/v1/budgets/{budget_id}/exports/csv:
+    get:
+      operationId: exportCsv
+      parameters:
+        - in: path
+          name: budget_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: CSV sintetico
+  /mock/menfis-go/v1/imports/bc3/validate:
+    post:
+      operationId: validateBc3
+      responses:
+        "200":
+          description: Inspeccion estructural minima

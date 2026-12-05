@@ -1,0 +1,5 @@
+FROM alpine:3.20
+RUN apk add --no-cache openssl
+COPY infra/scripts/gen_certs.sh /opt/gen_certs.sh
+RUN chmod 755 /opt/gen_certs.sh
+ENTRYPOINT ["/opt/gen_certs.sh"]

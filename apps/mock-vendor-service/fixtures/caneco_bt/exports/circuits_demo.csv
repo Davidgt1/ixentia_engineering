@@ -1,0 +1,3 @@
+tag,description,voltage_v,phases,power_w,length_m
+C1,Alumbrado planta baja (dato ficticio),230,1,1500,25
+C2,Climatizacion planta primera (dato ficticio),400,3,12000,40

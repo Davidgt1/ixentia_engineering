@@ -1,0 +1,412 @@
+name: ixentia_engineering
+
+x-python: &python
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  depends_on:
+    cert-init:
+      condition: service_completed_successfully
+  volumes:
+    - tls:/certs:ro
+  healthcheck:
+    test: ["CMD", "python", "/healthcheck.py"]
+    interval: 15s
+    timeout: 5s
+    retries: 8
+    start_period: 40s
+
+services:
+  cert-init:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.certs
+    volumes:
+      - tls:/certs
+    networks: []
+    restart: "no"
+
+  nginx:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.nginx
+    depends_on:
+      cert-init:
+        condition: service_completed_successfully
+    ports:
+      - "80:8080"
+      - "443:8443"
+    volumes:
+      - tls:/certs:ro
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      edge: {}
+      app:
+        ipv4_address: 172.30.1.10
+
+  identity-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/identity-service
+    environment: &identity-env
+      APP_MODULE: identity_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/identity-service.crt
+      SSL_KEYFILE: /certs/identity-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://identity_user:${IDENTITY_DB_PASSWORD:-CHANGE_ME}@postgres:5432/identity_db
+    networks:
+      - app
+      - data
+
+  project-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/project-service
+    environment:
+      APP_MODULE: project_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/project-service.crt
+      SSL_KEYFILE: /certs/project-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://project_user:${PROJECT_DB_PASSWORD:-CHANGE_ME}@postgres:5432/project_db
+    networks:
+      - app
+      - data
+
+  document-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/document-service
+    environment:
+      APP_MODULE: document_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/document-service.crt
+      SSL_KEYFILE: /certs/document-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://document_user:${DOCUMENT_DB_PASSWORD:-CHANGE_ME}@postgres:5432/document_db
+    networks:
+      - app
+      - data
+
+  engineering-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/engineering-service
+    environment:
+      APP_MODULE: engineering_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/engineering-service.crt
+      SSL_KEYFILE: /certs/engineering-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://engineering_user:${ENGINEERING_DB_PASSWORD:-CHANGE_ME}@postgres:5432/engineering_db
+    networks:
+      - app
+      - data
+
+  budget-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/budget-service
+    environment:
+      APP_MODULE: budget_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/budget-service.crt
+      SSL_KEYFILE: /certs/budget-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://budget_user:${BUDGET_DB_PASSWORD:-CHANGE_ME}@postgres:5432/budget_db
+    networks:
+      - app
+      - data
+
+  quality-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/quality-service
+    environment:
+      APP_MODULE: quality_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/quality-service.crt
+      SSL_KEYFILE: /certs/quality-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://quality_user:${QUALITY_DB_PASSWORD:-CHANGE_ME}@postgres:5432/quality_db
+    networks:
+      - app
+      - data
+
+  agent-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/agent-service
+    environment:
+      APP_MODULE: agent_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/agent-service.crt
+      SSL_KEYFILE: /certs/agent-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://agent_user:${AGENT_DB_PASSWORD:-CHANGE_ME}@postgres:5432/agent_db
+    networks:
+      - app
+      - data
+
+  integration-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/integration-service
+    environment:
+      APP_MODULE: integration_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/integration-service.crt
+      SSL_KEYFILE: /certs/integration-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://integration_user:${INTEGRATION_DB_PASSWORD:-CHANGE_ME}@postgres:5432/integration_db
+      MOCK_VENDOR_URL: https://mock-vendor-service:8000
+    networks:
+      - app
+      - data
+      - vendors
+
+  audit-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/audit-service
+    environment:
+      APP_MODULE: audit_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/audit-service.crt
+      SSL_KEYFILE: /certs/audit-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://audit_user:${AUDIT_DB_PASSWORD:-CHANGE_ME}@postgres:5432/audit_db
+    networks:
+      - app
+      - data
+
+  notification-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/notification-service
+    environment:
+      APP_MODULE: notification_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/notification-service.crt
+      SSL_KEYFILE: /certs/notification-service.key
+      DB_SSL: "true"
+      DATABASE_URL: postgresql+asyncpg://notification_user:${NOTIFICATION_DB_PASSWORD:-CHANGE_ME}@postgres:5432/notification_db
+    networks:
+      - app
+      - data
+
+  mock-vendor-service:
+    <<: *python
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.service
+      args:
+        SERVICE_DIR: apps/mock-vendor-service
+    environment:
+      APP_MODULE: mock_vendor_app.main:app
+      ENV: prod
+      FORWARDED_ALLOW_IPS: 172.30.1.10
+      ALLOWED_HOSTS: localhost,127.0.0.1,mock-vendor-service
+      SSL_CA_CERTS: /certs/ca.crt
+      SSL_CERTFILE: /certs/mock-vendor-service.crt
+      SSL_KEYFILE: /certs/mock-vendor-service.key
+    networks:
+      - vendors
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME}
+      IDENTITY_DB_PASSWORD: ${IDENTITY_DB_PASSWORD:-CHANGE_ME}
+      PROJECT_DB_PASSWORD: ${PROJECT_DB_PASSWORD:-CHANGE_ME}
+      DOCUMENT_DB_PASSWORD: ${DOCUMENT_DB_PASSWORD:-CHANGE_ME}
+      ENGINEERING_DB_PASSWORD: ${ENGINEERING_DB_PASSWORD:-CHANGE_ME}
+      BUDGET_DB_PASSWORD: ${BUDGET_DB_PASSWORD:-CHANGE_ME}
+      QUALITY_DB_PASSWORD: ${QUALITY_DB_PASSWORD:-CHANGE_ME}
+      AGENT_DB_PASSWORD: ${AGENT_DB_PASSWORD:-CHANGE_ME}
+      INTEGRATION_DB_PASSWORD: ${INTEGRATION_DB_PASSWORD:-CHANGE_ME}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:-CHANGE_ME}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD:-CHANGE_ME}
+    entrypoint: ["/bin/sh", "/entrypoint-tls.sh"]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - tls:/certs:ro
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+      - ./infra/postgres/entrypoint.sh:/entrypoint-tls.sh:ro
+    depends_on:
+      cert-init:
+        condition: service_completed_successfully
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      IDENTITY_REDIS_PASSWORD: ${IDENTITY_REDIS_PASSWORD:-CHANGE_ME}
+      AGENT_REDIS_PASSWORD: ${AGENT_REDIS_PASSWORD:-CHANGE_ME}
+    entrypoint: ["/bin/sh", "/entrypoint-tls.sh"]
+    volumes:
+      - redis-data:/data
+      - tls:/certs:ro
+      - ./infra/redis/entrypoint.sh:/entrypoint-tls.sh:ro
+    depends_on:
+      cert-init:
+        condition: service_completed_successfully
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli --tls --cert /tmp/redis.crt --key /tmp/redis.key --cacert /tmp/ca.crt --user identity -a \"$$IDENTITY_REDIS_PASSWORD\" ping | grep PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER:-ixentia}
+      RABBITMQ_DEFAULT_PASSWORD: ${RABBITMQ_DEFAULT_PASSWORD:-CHANGE_ME}
+    entrypoint: ["/bin/sh", "/entrypoint-tls.sh"]
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+      - tls:/certs:ro
+      - ./infra/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./infra/rabbitmq/entrypoint.sh:/entrypoint-tls.sh:ro
+    depends_on:
+      cert-init:
+        condition: service_completed_successfully
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 40s
+
+  minio:
+    image: minio/minio:latest
+    pull_policy: missing
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-ixentia}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-CHANGE_ME}
+    entrypoint: ["/bin/sh", "/entrypoint-tls.sh"]
+    command: ["ignored"]
+    volumes:
+      - minio-data:/data
+      - tls:/certs:ro
+      - ./infra/minio/entrypoint.sh:/entrypoint-tls.sh:ro
+    depends_on:
+      cert-init:
+        condition: service_completed_successfully
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "--cacert", "/certs/ca.crt", "https://127.0.0.1:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  tls:
+  postgres-data:
+  redis-data:
+  rabbit-data:
+  minio-data:
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: 172.30.2.0/24
+  app:
+    ipam:
+      config:
+        - subnet: 172.30.1.0/24
+  data:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.3.0/24
+  vendors:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.30.4.0/24

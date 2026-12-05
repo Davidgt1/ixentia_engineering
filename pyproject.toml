@@ -1,0 +1,39 @@
+[project]
+name = "ixentia-engineering"
+version = "0.1.0"
+requires-python = ">=3.12"
+description = "Ixentia Engineering, plataforma de microservicios"
+
+[tool.pytest.ini_options]
+pythonpath = [
+  "packages/auth_client",
+  "packages/observability",
+  "packages/service_sdk",
+  "packages/engineering_models",
+  "packages/document_parsers",
+  "apps/mock-vendor-service",
+  "apps/identity-service",
+  "apps/project-service",
+  "apps/document-service",
+  "apps/engineering-service",
+  "apps/budget-service",
+  "apps/quality-service",
+  "apps/agent-service",
+  "apps/integration-service",
+  "apps/audit-service",
+  "apps/notification-service",
+]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["apps/web"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[tool.bandit]
+exclude_dirs = ["tests", "apps/web"]
+skips = ["B104"]

@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ixentia-auth"
+version = "0.1.0"
+requires-python = ">=3.12"
+description = "Verificacion JWT RS256 para los servicios de Ixentia Engineering"
+dependencies = ["PyJWT>=2.10,<3", "cryptography>=43"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["ixentia_auth*"]

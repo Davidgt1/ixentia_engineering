@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "document.document.processed",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "event_version", "occurred_at", "tenant_id", "actor_id", "correlation_id", "producer", "payload"],
+  "properties": {
+    "event_id": {"type": "string", "format": "uuid"},
+    "event_type": {"const": "document.document.processed"},
+    "event_version": {"type": "integer", "minimum": 1},
+    "occurred_at": {"type": "string", "format": "date-time"},
+    "tenant_id": {"type": "string", "format": "uuid"},
+    "actor_id": {"type": "string"},
+    "correlation_id": {"type": "string", "format": "uuid"},
+    "producer": {"const": "document-service"},
+    "payload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["document_id", "project_id", "status"],
+      "properties": {
+        "document_id": {"type": "string"},
+        "project_id": {"type": "string"},
+        "status": {"type": "string"}
+      }
+    }
+  }
+}

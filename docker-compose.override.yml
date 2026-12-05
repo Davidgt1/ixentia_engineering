@@ -1,0 +1,45 @@
+services:
+  identity-service:
+    volumes:
+      - ./apps/identity-service:/app
+      - tls:/certs:ro
+  project-service:
+    volumes:
+      - ./apps/project-service:/app
+      - tls:/certs:ro
+  document-service:
+    volumes:
+      - ./apps/document-service:/app
+      - tls:/certs:ro
+  engineering-service:
+    volumes:
+      - ./apps/engineering-service:/app
+      - tls:/certs:ro
+  budget-service:
+    volumes:
+      - ./apps/budget-service:/app
+      - tls:/certs:ro
+  quality-service:
+    volumes:
+      - ./apps/quality-service:/app
+      - tls:/certs:ro
+  agent-service:
+    volumes:
+      - ./apps/agent-service:/app
+      - tls:/certs:ro
+  integration-service:
+    volumes:
+      - ./apps/integration-service:/app
+      - tls:/certs:ro
+  audit-service:
+    volumes:
+      - ./apps/audit-service:/app
+      - tls:/certs:ro
+  notification-service:
+    volumes:
+      - ./apps/notification-service:/app
+      - tls:/certs:ro
+  mock-vendor-service:
+    volumes:
+      - ./apps/mock-vendor-service:/app
+      - tls:/certs:ro

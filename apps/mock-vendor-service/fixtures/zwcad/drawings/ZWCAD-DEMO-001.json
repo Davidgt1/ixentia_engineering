@@ -1,0 +1,13 @@
+{
+  "id": "ZWCAD-DEMO-001",
+  "title": "Unifilar demo EL-001",
+  "drawing_number": "EL-001",
+  "electrically_valid": false,
+  "mock": true,
+  "provider_mode": "MOCK",
+  "entities": [
+    {"type": "BLOCK", "name": "BOARD", "tag": "QB-01", "layer": "E-BOARD"},
+    {"type": "LINE", "tag": "C1", "layer": "E-CIRCUIT"},
+    {"type": "LINE", "tag": "C2", "layer": "E-CIRCUIT"}
+  ]
+}

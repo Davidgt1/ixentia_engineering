@@ -1,0 +1,22 @@
+{
+  "id": "MGO-DEMO-001",
+  "name": "Presupuesto demo oficinas",
+  "currency": "EUR",
+  "mock": true,
+  "provider_mode": "MOCK",
+  "chapters": [
+    {
+      "code": "CAP01",
+      "name": "Electricidad",
+      "items": [
+        {
+          "code": "PART01",
+          "description": "Punto de luz ficticio",
+          "unit": "ud",
+          "quantity": 10,
+          "unit_price": 12.5
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+openapi: 3.0.3
+info:
+  title: Ixentia ZWCAD mock
+  version: 0.1.0
+  description: Contrato interno de Ixentia Engineering. No es una API de ZWSOFT.
+paths:
+  /mock/zwcad/v1/drawings:
+    get:
+      operationId: listDrawings
+      responses:
+        "200":
+          description: Lista mock
+  /mock/zwcad/v1/drawings/{drawing_id}:
+    get:
+      operationId: getDrawing
+      parameters:
+        - in: path
+          name: drawing_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Dibujo mock
+  /mock/zwcad/v1/drawings/{drawing_id}/generate-unifilar:
+    post:
+      operationId: generateUnifilar
+      parameters:
+        - in: path
+          name: drawing_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: Entidades sinteticas
+  /mock/zwcad/v1/drawings/{drawing_id}/exports/dxf:
+    get:
+      operationId: exportDxf
+      parameters:
+        - in: path
+          name: drawing_id
+          required: true
+          schema: {type: string}
+      responses:
+        "200":
+          description: DXF sintetico
