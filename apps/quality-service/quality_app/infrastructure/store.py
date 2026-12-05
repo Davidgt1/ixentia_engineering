@@ -25,6 +25,29 @@ class Requirement(Base):
     status: Mapped[str] = mapped_column(String(40), nullable=False)
 
 
+class Issue(Base):
+    __tablename__ = "issues"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class Change(Base):
+    __tablename__ = "changes"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    description: Mapped[str] = mapped_column(String(500), nullable=False)
+    old_revision: Mapped[str] = mapped_column(String(20), nullable=False)
+    new_revision: Mapped[str] = mapped_column(String(20), nullable=False)
+    impact_level: Mapped[str] = mapped_column(String(20), nullable=False)
+
+
 class Approval(Base):
     __tablename__ = "approvals"
 

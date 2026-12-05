@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from quality_app.infrastructure.store import Approval, Requirement, get_session
+from quality_app.infrastructure.store import Approval, Change, Issue, Requirement, get_session
 
 router = APIRouter()
 
@@ -101,3 +101,67 @@ async def create_approval(body: ApprovalIn, request: Request, session: AsyncSess
     session.add(row)
     await session.commit()
     return {"id": row.id, "decision": row.decision}
+
+
+class IssueIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_id: str = Field(min_length=36, max_length=36)
+    description: str = Field(min_length=1, max_length=500)
+    severity: str = Field(pattern="^(low|medium|high)$")
+
+
+class ChangeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_id: str = Field(min_length=36, max_length=36)
+    description: str = Field(min_length=1, max_length=500)
+    old_revision: str = Field(min_length=1, max_length=20)
+    new_revision: str = Field(min_length=1, max_length=20)
+
+
+@router.post("/api/v1/issues", status_code=201)
+async def create_issue(body: IssueIn, request: Request, session: AsyncSession = Depends(get_session)) -> dict:
+    principal = _principal(request)
+    _writer(principal)
+    row = Issue(
+        id=str(uuid4()),
+        tenant_id=str(principal["tenant_id"]),
+        project_id=body.project_id,
+        description=body.description,
+        severity=body.severity,
+        status="OPEN",
+    )
+    session.add(row)
+    await session.commit()
+    return {"id": row.id, "status": row.status}
+
+
+@router.post("/api/v1/changes", status_code=201)
+async def create_change(body: ChangeIn, request: Request, session: AsyncSession = Depends(get_session)) -> dict:
+    principal = _principal(request)
+    _writer(principal)
+    level = "high" if body.old_revision != body.new_revision else "low"
+    row = Change(
+        id=str(uuid4()),
+        tenant_id=str(principal["tenant_id"]),
+        project_id=body.project_id,
+        description=body.description,
+        old_revision=body.old_revision,
+        new_revision=body.new_revision,
+        impact_level=level,
+    )
+    session.add(row)
+    await session.commit()
+    return {"id": row.id, "impact_level": row.impact_level, "diff": f"{body.old_revision}->{body.new_revision}"}
+
+
+@router.get("/api/v1/quality/dashboard")
+async def dashboard(request: Request, session: AsyncSession = Depends(get_session)) -> dict:
+    principal = _principal(request)
+    tenant_id = str(principal["tenant_id"])
+    requirements = (await session.scalars(select(Requirement).where(Requirement.tenant_id == tenant_id))).all()
+    issues = (await session.scalars(select(Issue).where(Issue.tenant_id == tenant_id))).all()
+    return {
+        "requirements": len(requirements),
+        "open_issues": len([item for item in issues if item.status == "OPEN"]),
+        "matrix": [{"requirement_id": item.id, "status": item.status, "evidence": []} for item in requirements],
+    }

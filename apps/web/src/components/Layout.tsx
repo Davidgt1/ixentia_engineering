@@ -8,13 +8,16 @@ export function Layout({
 }: {
   children: ReactNode;
   onLogout: () => void;
-  onSection: (section: "projects" | "engineering") => void;
+  onSection: (section: "projects" | "engineering" | "dashboard") => void;
 }) {
   return (
     <div className="min-h-screen grid grid-cols-[220px_1fr]">
       <aside className="bg-slate-900 text-slate-100 p-4">
         <p className="font-semibold mb-6">Ixentia Engineering</p>
-        <button className="block text-sm text-slate-300" type="button" onClick={() => onSection("projects")}>
+        <button className="block text-sm text-slate-300" type="button" onClick={() => onSection("dashboard")}>
+          Panel
+        </button>
+        <button className="mt-3 block text-sm text-slate-300" type="button" onClick={() => onSection("projects")}>
           Proyectos
         </button>
         <button className="mt-3 block text-sm text-slate-300" type="button" onClick={() => onSection("engineering")}>

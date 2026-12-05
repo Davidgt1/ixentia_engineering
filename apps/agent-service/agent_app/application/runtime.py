@@ -19,6 +19,11 @@ ACTIVE_AGENTS = {
     "requirements-engineer": ["requirements-engineer"],
     "technical-qa": ["technical-qa"],
     "documentation": ["documentation"],
+    "measurement-engineer": ["measurement-engineer"],
+    "budget-engineer": ["budget-engineer"],
+    "cad-unifilar": ["cad-unifilar"],
+    "electrical-calculation": ["electrical-calculation"],
+    "revision-impact": ["revision-impact"],
 }
 WRITE_TOOLS = {"quality.create_requirement", "project.create_circuit"}
 
