@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "../components/ui/button";
+import { BudgetPage } from "./Budget";
 import { api, type Project } from "../lib/api";
 
 type Doc = { id: string; original_name: string; revision: number; status: string };
@@ -36,6 +37,7 @@ export function ProjectDetail({ projectId, onBack }: { projectId: string; onBack
           await client.invalidateQueries({ queryKey: ["documents", projectId] });
         }}
       >
+        <BudgetPage projectId={projectId} />
         <h2 className="text-lg font-semibold">Documentos</h2>
         <input name="upload" type="file" />
         <Button type="submit">Subir</Button>

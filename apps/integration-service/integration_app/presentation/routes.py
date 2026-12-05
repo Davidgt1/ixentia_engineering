@@ -5,11 +5,13 @@ from ixentia_sdk.http import SsrfError
 from pydantic import BaseModel, ConfigDict, Field
 
 from integration_app.application.caneco import CanecoBTAdapter
+from integration_app.application.menfis import MenfisGOAdapter
 from integration_app.application.zwcad import ZWCADAdapter
 
 router = APIRouter()
 ADAPTER = CanecoBTAdapter()
 ZWCAD = ZWCADAdapter()
+MENFIS = MenfisGOAdapter()
 
 
 class JobIn(BaseModel):
@@ -39,3 +41,17 @@ async def zwcad_drawing(body: JobIn, request: Request) -> dict:
     _principal(request)
     dxf, valid = ZWCAD.export_unifilar(body.project_code)
     return {"drawing_number": body.project_code, "dxf": dxf, "electrically_valid": valid, "mock": True}
+
+
+class Bc3Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    content: str = Field(min_length=4, max_length=200_000)
+
+
+@router.post("/api/v1/integrations/menfis/budgets", status_code=201)
+async def menfis_budget(body: Bc3Body, request: Request) -> dict:
+    _principal(request)
+    try:
+        return MENFIS.import_bc3(body.content)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="Datos no validos") from exc
