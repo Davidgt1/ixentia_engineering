@@ -8,9 +8,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from engineering_app.infrastructure.store import CalculationRun, get_session
+from engineering_app.infrastructure.store import CalculationRun, DrawingRevision, get_session
 
 router = APIRouter()
+DXF_TEMPLATE = "0\nSECTION\n2\nHEADER\n999\nMOCK ONLY\n9\n$ACADVER\n1\nAC1021\n0\nENDSEC\n0\nEOF\n"
 
 
 class CalcIn(BaseModel):
@@ -75,3 +76,55 @@ async def get_calc(calc_id: str, request: Request, session: AsyncSession = Depen
         status=row.status,
         is_engineering_validated=row.is_engineering_validated,
     )
+
+
+class DrawingIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    project_id: str = Field(min_length=36, max_length=36)
+    drawing_number: str = Field(min_length=1, max_length=64)
+    layers: list[str] = Field(min_length=1, max_length=20)
+
+
+class DrawingOut(BaseModel):
+    id: str
+    drawing_number: str
+    revision: str
+    electrically_valid: bool
+
+
+@router.post("/api/v1/drawings", response_model=DrawingOut, status_code=201)
+async def create_drawing(
+    body: DrawingIn, request: Request, session: AsyncSession = Depends(get_session)
+) -> DrawingOut:
+    principal = _principal(request)
+    if "UNIFILAR" not in body.layers:
+        raise HTTPException(status_code=422, detail="Datos no validos")
+    row = DrawingRevision(
+        id=str(uuid4()),
+        tenant_id=str(principal["tenant_id"]),
+        project_id=body.project_id,
+        drawing_number=body.drawing_number,
+        revision="A",
+        dxf=DXF_TEMPLATE,
+        electrically_valid=False,
+    )
+    session.add(row)
+    await session.commit()
+    return DrawingOut(
+        id=row.id, drawing_number=row.drawing_number, revision=row.revision, electrically_valid=False
+    )
+
+
+@router.get("/api/v1/drawings/{drawing_id}/dxf")
+async def download_dxf(drawing_id: str, request: Request, session: AsyncSession = Depends(get_session)):
+    from fastapi.responses import PlainTextResponse
+
+    principal = _principal(request)
+    row = await session.scalar(
+        select(DrawingRevision).where(
+            DrawingRevision.id == drawing_id, DrawingRevision.tenant_id == principal["tenant_id"]
+        )
+    )
+    if row is None or row.electrically_valid:
+        raise HTTPException(status_code=404, detail="No encontrado")
+    return PlainTextResponse(row.dxf, headers={"X-Electrically-Valid": "false"})

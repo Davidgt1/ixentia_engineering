@@ -5,9 +5,11 @@ from ixentia_sdk.http import SsrfError
 from pydantic import BaseModel, ConfigDict, Field
 
 from integration_app.application.caneco import CanecoBTAdapter
+from integration_app.application.zwcad import ZWCADAdapter
 
 router = APIRouter()
 ADAPTER = CanecoBTAdapter()
+ZWCAD = ZWCADAdapter()
 
 
 class JobIn(BaseModel):
@@ -30,3 +32,10 @@ async def caneco_job(body: JobIn, request: Request) -> dict:
         return ADAPTER.submit(body.project_code, body.callback_url)
     except SsrfError as exc:
         raise HTTPException(status_code=422, detail="Datos no validos") from exc
+
+
+@router.post("/api/v1/integrations/zwcad/drawings", status_code=201)
+async def zwcad_drawing(body: JobIn, request: Request) -> dict:
+    _principal(request)
+    dxf, valid = ZWCAD.export_unifilar(body.project_code)
+    return {"drawing_number": body.project_code, "dxf": dxf, "electrically_valid": valid, "mock": True}

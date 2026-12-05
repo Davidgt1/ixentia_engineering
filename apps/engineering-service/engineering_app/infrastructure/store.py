@@ -14,6 +14,18 @@ class Base(DeclarativeBase):
     pass
 
 
+class DrawingRevision(Base):
+    __tablename__ = "drawing_revisions"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    tenant_id: Mapped[str] = mapped_column(String(36), index=True, nullable=False)
+    project_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    drawing_number: Mapped[str] = mapped_column(String(64), nullable=False)
+    revision: Mapped[str] = mapped_column(String(20), nullable=False)
+    dxf: Mapped[str] = mapped_column(String, nullable=False)
+    electrically_valid: Mapped[bool] = mapped_column(nullable=False, default=False)
+
+
 class CalculationRun(Base):
     __tablename__ = "calculation_runs"
 

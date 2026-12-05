@@ -7,7 +7,7 @@ export function EngineeringPage() {
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">Ingenieria</h1>
-      <p>Los resultados mock no estan validados electricamente.</p>
+      <p>Los resultados mock y el DXF unifilar no estan validados electricamente.</p>
       <Button
         type="button"
         onClick={async () => {
