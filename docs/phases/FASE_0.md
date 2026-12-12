@@ -27,3 +27,7 @@ docker compose up --build
 Solo Nginx publica los puertos 80 y 443 del host. El mock no tiene ruta en el gateway.
 
 Los scripts de shell se guardan con fin de linea LF (`.gitattributes`). MinIO usa la imagen local `minio/minio:latest` con `pull_policy: missing` porque Docker Hub rechaza el tag fechado. `rabbitmqctl` se ejecuta con `su-exec rabbitmq`: si corre como root reescribe `.erlang.cookie` y el nodo no arranca.
+
+## Estado en diciembre de 2026
+
+Esta fase sigue siendo la base: solo Nginx publica puertos y el mock no tiene ruta. Encima están doce departamentos, el PEM versionado y el Workspace IA. Ver `docs/estado-actual.md`, `docs/workspace-ia.md` y `docs/phases/FASE_8.md`.

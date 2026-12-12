@@ -2,9 +2,59 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  color-scheme: dark;
+}
+
 body {
   margin: 0;
-  font-family: "Segoe UI", sans-serif;
-  background: #f8fafc;
-  color: #0f172a;
+  font-family: "Inter Variable", Inter, "Segoe UI", sans-serif;
+  background: #07111f;
+  color: #e6eef8;
+  -webkit-font-smoothing: antialiased;
+}
+
+.grid-backdrop {
+  background-color: #07111f;
+  background-image:
+    radial-gradient(circle at 20% 10%, rgba(0, 168, 255, 0.16), transparent 40%),
+    radial-gradient(circle at 80% 90%, rgba(50, 213, 245, 0.1), transparent 45%),
+    linear-gradient(rgba(0, 168, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 168, 255, 0.07) 1px, transparent 1px);
+  background-size: auto, auto, 40px 40px, 40px 40px;
+}
+
+@layer components {
+  .eyebrow {
+    @apply text-[11px] font-semibold uppercase tracking-[0.16em] text-electric/80;
+  }
+  .field {
+    @apply w-full rounded-lg border border-edge bg-deep px-3 py-2.5 text-sm text-slate-100 outline-none placeholder:text-mist/60 focus:border-electric focus:shadow-glow;
+  }
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+  .data-table th {
+    @apply border-b border-edge px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-[0.12em] text-mist;
+  }
+  .data-table td {
+    @apply border-b border-edge/60 px-4 py-3 align-middle text-slate-200;
+  }
+  .data-table tr:last-child td {
+    @apply border-b-0;
+  }
+}
+
+.react-flow__attribution {
+  background: transparent !important;
+}
+
+.react-flow__attribution a {
+  color: #4f6a88 !important;
+}
+
+.react-flow__controls-button {
+  background: #102238 !important;
+  border-bottom: 1px solid #1c3756 !important;
+  fill: #8ea6c1 !important;
 }

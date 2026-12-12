@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator
 from ixentia_sdk.db import make_async_engine
 from ixentia_sdk.outbox import OutboxBase
 from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from document_app.infrastructure.models import Base
@@ -42,7 +43,7 @@ async def init_db() -> None:
         await connection.run_sync(OutboxBase.metadata.create_all)
         if connection.dialect.name != "postgresql":
             return
-        await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+        await _ensure_vector(connection)
         await connection.execute(text("ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding_vec vector(32)"))
         await connection.execute(text("ALTER TABLE documents ENABLE ROW LEVEL SECURITY"))
         await connection.execute(text("ALTER TABLE documents FORCE ROW LEVEL SECURITY"))
@@ -54,6 +55,16 @@ async def init_db() -> None:
                 "WITH CHECK (tenant_id = current_setting('app.tenant_id', true))"
             )
         )
+
+
+async def _ensure_vector(connection) -> None:  # type: ignore[no-untyped-def]
+    try:
+        async with connection.begin_nested():
+            await connection.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+    except ProgrammingError as exc:
+        exists = await connection.execute(text("SELECT 1 FROM pg_extension WHERE extname = 'vector'"))
+        if exists.first() is None:
+            raise RuntimeError("pgvector no esta instalado") from exc
 
 
 async def reset_db() -> None:

@@ -17,20 +17,34 @@ ALLOWED_HOSTS = {"api.anthropic.com"}
 ACTIVE_AGENTS = {
     "chief-engineer": ["requirements-engineer", "technical-qa", "documentation"],
     "requirements-engineer": ["requirements-engineer"],
+    "regulations": ["electrical-standards"],
+    "electrical-design": ["electrical-design"],
+    "equipment": ["procurement"],
     "technical-qa": ["technical-qa"],
     "documentation": ["documentation"],
     "measurement-engineer": ["measurement-engineer"],
-    "budget-engineer": ["budget-engineer"],
-    "cad-unifilar": ["cad-unifilar"],
-    "electrical-calculation": ["electrical-calculation"],
+    "budget-engineer": ["budget-engineer", "menfis-go"],
+    "cad-unifilar": ["cad-unifilar", "zwcad"],
+    "electrical-calculation": ["electrical-calculation", "caneco-bt"],
     "revision-impact": ["revision-impact"],
 }
 WRITE_TOOLS = {"quality.create_requirement", "project.create_circuit"}
 
 
+def default_skills_root() -> Path:
+    configured = os.getenv("SKILLS_ROOT", "").strip()
+    if configured:
+        return Path(configured)
+    for parent in Path(__file__).resolve().parents:
+        candidate = parent / "skills"
+        if candidate.is_dir() and any(candidate.glob("*/SKILL.md")):
+            return candidate
+    raise RuntimeError("no se encuentra el directorio de skills")
+
+
 class SkillRepository:
     def __init__(self, root: Path | None = None) -> None:
-        self.root = root or Path(__file__).resolve().parents[4] / "skills"
+        self.root = root or default_skills_root()
 
     def list_ids(self) -> list[str]:
         return sorted(path.name for path in self.root.iterdir() if (path / "SKILL.md").is_file())

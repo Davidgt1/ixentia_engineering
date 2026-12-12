@@ -59,6 +59,9 @@ async def test_amount_must_match_and_bc3_is_not_certified(client: httpx.AsyncCli
     exported = await client.get(f"/api/v1/budgets/export/csv?project_id={PROJECT}", headers=headers)
     assert exported.status_code == 200
     assert "125" in exported.text
+    listed = await client.get(f"/api/v1/budgets/items?project_id={PROJECT}", headers=headers)
+    assert listed.status_code == 200
+    assert listed.json()[0]["code"] == "PART01"
     forbidden = await client.post(
         "/api/v1/budgets/items",
         json={

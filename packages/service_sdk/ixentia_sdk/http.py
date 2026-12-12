@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import socket
+import ssl
 from urllib.parse import urlparse
 
 import httpx
@@ -50,6 +51,18 @@ def assert_destination_allowed(url: str, allowed_hosts: set[str]) -> None:
             raise SsrfError("destino no permitido")
 
 
+def _tls(verify: str | bool, cert: tuple[str, str] | None) -> ssl.SSLContext | bool:
+    # Con httpx 0.29 `cert=` no presenta el certificado de cliente; para mTLS tiene que ir en el contexto.
+    if verify is False:
+        if cert is not None:
+            raise ValueError("mTLS sin verificar el servidor no esta permitido")
+        return False
+    context = ssl.create_default_context(cafile=verify if isinstance(verify, str) else None)
+    if cert is not None:
+        context.load_cert_chain(cert[0], cert[1])
+    return context
+
+
 class ServiceClient:
     def __init__(
         self,
@@ -79,8 +92,7 @@ class ServiceClient:
         last_error: Exception | None = None
         async with httpx.AsyncClient(
             timeout=self.timeout,
-            verify=self.verify,
-            cert=self.cert,
+            verify=_tls(self.verify, self.cert),
             follow_redirects=False,
         ) as client:
             for attempt in range(attempts):

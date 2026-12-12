@@ -2,6 +2,10 @@
 
 Agentes, skills y proveedor mock.
 
+## Estado en diciembre de 2026
+
+`POST /api/v1/agents/runs` sigue usando el proveedor mock si no hay clave. El trabajo de los doce departamentos sale ahora de especialistas deterministas, lanzados por el orquestador, que no llaman a ningún modelo de lenguaje. Ver `docs/agentes-y-validacion.md` y `docs/workspace-ia.md`.
+
 ## Checklist de SECURITY_GUIDELINES.md, seccion 9
 
 - `MockLLMProvider` es el proveedor por defecto. `ClaudeProvider` solo llama a `api.anthropic.com`, con timeout y sin seguir redirecciones, y no arranca si no hay clave.

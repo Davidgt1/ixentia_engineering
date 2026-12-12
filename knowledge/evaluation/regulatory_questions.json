@@ -1,0 +1,14 @@
+{
+  "description": "Preguntas para medir la recuperación normativa. La respuesta correcta es la ITC y el apartado; no se evalúa la redacción.",
+  "questions": [
+    {"id": "q1", "question": "caída de tensión máxima en instalaciones interiores alumbrado", "expected_itc": "ITC-BT-19", "expected_section": "2.2.2"},
+    {"id": "q2", "question": "caída de tensión derivación individual contadores totalmente concentrados", "expected_itc": "ITC-BT-15", "expected_section": "3"},
+    {"id": "q3", "question": "línea general de alimentación caída de tensión contadores centralizados", "expected_itc": "ITC-BT-14", "expected_section": "3"},
+    {"id": "q4", "question": "instalaciones que precisan proyecto potencia locales de pública concurrencia", "expected_itc": "ITC-BT-04", "expected_section": "3.1"},
+    {"id": "q5", "question": "carga locales comerciales y oficinas vatios por metro cuadrado", "expected_itc": "ITC-BT-10", "expected_section": "3.3"},
+    {"id": "q6", "question": "diferencial 30 mA protección complementaria contactos directos", "expected_itc": "ITC-BT-24", "expected_section": "3.5"},
+    {"id": "q7", "question": "resistencia de las tomas de tierra tensión de contacto 24 V 50 V", "expected_itc": "ITC-BT-18", "expected_section": "9"},
+    {"id": "q8", "question": "campo de aplicación locales de pública concurrencia auditorios", "expected_itc": "ITC-BT-28", "expected_section": "1"},
+    {"id": "q9", "question": "electrificación básica circuitos independientes C1 C2 C3 C4 C5", "expected_itc": "ITC-BT-25", "expected_section": "2.3.1"}
+  ]
+}

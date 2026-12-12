@@ -1,4 +1,8 @@
 .env
+ACCESO_LOCAL.txt
+PANTALLAS.md
+documentacion_pdf/
+knowledge/generated/
 .venv/
 venv/
 __pycache__/

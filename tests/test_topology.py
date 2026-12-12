@@ -55,6 +55,7 @@ def test_gateway_security_headers() -> None:
     proxy = (ROOT / "infra/nginx/proxy_common.conf").read_text(encoding="utf-8")
     entrypoint = (ROOT / "infra/docker/entrypoint.sh").read_text(encoding="utf-8")
     assert "limit_req_zone" in config
+    assert "location /api/v1/quality" in config
     assert "zone=login" in config
     assert "client_max_body_size 25m" in config
     assert "mock-vendor" not in config

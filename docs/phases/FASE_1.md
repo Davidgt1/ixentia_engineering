@@ -2,6 +2,10 @@
 
 Identidad, proyectos, auditoria y frontend base.
 
+## Estado en diciembre de 2026
+
+El canje de token de esta fase es el que usa agent-service para leer y modificar el PEM en project-service: token de 120 s, audiencia `project-service`, mismo usuario y tenant. Los proyectos ganaron `pem_version` y los circuitos, sección y protección. Ver `docs/workspace-ia.md` y `docs/phases/FASE_8.md`.
+
 ## Checklist de SECURITY_GUIDELINES.md, seccion 9
 
 - Endpoints nuevos: login y refresh son publicos. El resto exige JWT. El alta de usuarios exige rol `admin`. La auditoria consultable exige `admin` o `reviewer`. Un rol de solo lectura recibe 403 al crear proyectos.

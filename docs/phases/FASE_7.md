@@ -19,3 +19,9 @@ docker compose up --build
 ```
 
 El administrador local sale de `.env`. La semilla descriptiva del proyecto ficticio esta en `scripts/seed_bt_demo.py`.
+
+## Despues de esta fase
+
+La interfaz de centro de mando, las lecturas que el panel necesita y la semilla de oficina quedaron documentadas en `docs/estado-actual.md`, `docs/frontend.md` y `docs/datos-de-demostracion.md`. `scripts/seed_office_demo.py` anade los expedientes BT-2407 y BT-2418 sin sustituir esta semilla. Nginx incluye `location /api/v1/quality`. La sesion en cookie sigue existiendo; la SPA aun pierde el estado de pantalla al recargar.
+
+Despues, la interfaz se reorganizo alrededor de los agentes: un departamento por agente, una jerarquia de nueve pasos y la verificacion humana de cada trabajo por proyecto. Las pantallas Ingenieria y Calculo BT pasaron a los departamentos. Ver `docs/agentes-y-validacion.md`. La fase 8 amplio la jerarquia a doce (`docs/phases/FASE_8.md`).

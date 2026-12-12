@@ -4,6 +4,7 @@ import os
 from collections.abc import AsyncIterator
 
 from ixentia_sdk.db import make_async_engine
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agent_app.infrastructure.models import Base
@@ -33,6 +34,8 @@ def _require_engine():
 async def init_db() -> None:
     async with _require_engine().begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
+        if connection.dialect.name == "postgresql":
+            await connection.execute(text("ALTER TABLE agent_runs ADD COLUMN IF NOT EXISTS project_id VARCHAR(36)"))
 
 
 async def reset_db() -> None:

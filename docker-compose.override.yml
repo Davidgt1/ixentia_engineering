@@ -1,4 +1,10 @@
 services:
+  nginx:
+    volumes:
+      - ./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./infra/nginx/proxy_common.conf:/etc/nginx/proxy_common.conf:ro
+      - ./infra/nginx/security_headers.conf:/etc/nginx/security_headers.conf:ro
+      - tls:/certs:ro
   identity-service:
     volumes:
       - ./apps/identity-service:/app
@@ -27,6 +33,7 @@ services:
   agent-service:
     volumes:
       - ./apps/agent-service:/app
+      - ./skills:/skills:ro
       - tls:/certs:ro
   integration-service:
     volumes:

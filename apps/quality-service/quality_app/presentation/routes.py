@@ -62,6 +62,24 @@ async def create_requirement(
     return RequirementOut(id=row.id, status=row.status, **body.model_dump())
 
 
+@router.get("/api/v1/requirements", response_model=list[RequirementOut])
+async def list_requirements(request: Request, session: AsyncSession = Depends(get_session)) -> list[RequirementOut]:
+    principal = _principal(request)
+    rows = (
+        await session.scalars(select(Requirement).where(Requirement.tenant_id == principal["tenant_id"]))
+    ).all()
+    return [
+        RequirementOut(
+            id=row.id,
+            project_id=row.project_id,
+            code=row.code,
+            description=row.description,
+            status=row.status,
+        )
+        for row in rows
+    ]
+
+
 @router.get("/api/v1/requirements/{requirement_id}", response_model=RequirementOut)
 async def get_requirement(
     requirement_id: str, request: Request, session: AsyncSession = Depends(get_session)
@@ -118,6 +136,25 @@ class ChangeIn(BaseModel):
     new_revision: str = Field(min_length=1, max_length=20)
 
 
+class IssueOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    project_id: str
+    description: str
+    severity: str
+    status: str
+
+
+class ChangeOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str
+    project_id: str
+    description: str
+    old_revision: str
+    new_revision: str
+    impact_level: str
+
+
 @router.post("/api/v1/issues", status_code=201)
 async def create_issue(body: IssueIn, request: Request, session: AsyncSession = Depends(get_session)) -> dict:
     principal = _principal(request)
@@ -133,6 +170,22 @@ async def create_issue(body: IssueIn, request: Request, session: AsyncSession = 
     session.add(row)
     await session.commit()
     return {"id": row.id, "status": row.status}
+
+
+@router.get("/api/v1/issues", response_model=list[IssueOut])
+async def list_issues(request: Request, session: AsyncSession = Depends(get_session)) -> list[IssueOut]:
+    principal = _principal(request)
+    rows = (await session.scalars(select(Issue).where(Issue.tenant_id == principal["tenant_id"]))).all()
+    return [
+        IssueOut(
+            id=row.id,
+            project_id=row.project_id,
+            description=row.description,
+            severity=row.severity,
+            status=row.status,
+        )
+        for row in rows
+    ]
 
 
 @router.post("/api/v1/changes", status_code=201)
@@ -152,6 +205,23 @@ async def create_change(body: ChangeIn, request: Request, session: AsyncSession 
     session.add(row)
     await session.commit()
     return {"id": row.id, "impact_level": row.impact_level, "diff": f"{body.old_revision}->{body.new_revision}"}
+
+
+@router.get("/api/v1/changes", response_model=list[ChangeOut])
+async def list_changes(request: Request, session: AsyncSession = Depends(get_session)) -> list[ChangeOut]:
+    principal = _principal(request)
+    rows = (await session.scalars(select(Change).where(Change.tenant_id == principal["tenant_id"]))).all()
+    return [
+        ChangeOut(
+            id=row.id,
+            project_id=row.project_id,
+            description=row.description,
+            old_revision=row.old_revision,
+            new_revision=row.new_revision,
+            impact_level=row.impact_level,
+        )
+        for row in rows
+    ]
 
 
 @router.get("/api/v1/quality/dashboard")

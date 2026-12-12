@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 from ixentia_parsers import parse_bc3
 from pydantic import BaseModel, ConfigDict, Field
@@ -24,6 +24,10 @@ class ItemIn(BaseModel):
     quantity: float = Field(ge=0, le=1_000_000)
     unit_price: float = Field(ge=0, le=1_000_000)
     amount: float = Field(ge=0, le=1_000_000_000)
+
+
+class ItemOut(ItemIn):
+    id: str
 
 
 class Bc3In(BaseModel):
@@ -55,6 +59,36 @@ async def create_item(body: ItemIn, request: Request, session: AsyncSession = De
     session.add(row)
     await session.commit()
     return {"id": row.id, "amount": row.amount}
+
+
+@router.get("/api/v1/budgets/items", response_model=list[ItemOut])
+async def list_items(
+    request: Request,
+    project_id: str = Query(min_length=36, max_length=36),
+    session: AsyncSession = Depends(get_session),
+) -> list[ItemOut]:
+    principal = _principal(request)
+    rows = (
+        await session.scalars(
+            select(BudgetItem).where(
+                BudgetItem.tenant_id == principal["tenant_id"], BudgetItem.project_id == project_id
+            )
+        )
+    ).all()
+    return [
+        ItemOut(
+            id=row.id,
+            project_id=row.project_id,
+            chapter=row.chapter,
+            code=row.code,
+            description=row.description,
+            unit=row.unit,
+            quantity=row.quantity,
+            unit_price=row.unit_price,
+            amount=row.amount,
+        )
+        for row in rows
+    ]
 
 
 @router.post("/api/v1/budgets/import/bc3", status_code=201)

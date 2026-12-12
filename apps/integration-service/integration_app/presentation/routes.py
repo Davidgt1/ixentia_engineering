@@ -14,6 +14,51 @@ ZWCAD = ZWCADAdapter()
 MENFIS = MenfisGOAdapter()
 
 
+CONNECTORS = (
+    {
+        "id": "caneco-bt",
+        "name": "Caneco BT",
+        "agent_id": "electrical-calculation",
+        "mode": "mock",
+        "exchange": "XML ixentia-caneco-mock/1",
+        "detail": 'Sin Local Bridge: la entrada y el resultado son XML de prueba con mock="true".',
+    },
+    {
+        "id": "zwcad",
+        "name": "ZWCAD / AutoCAD",
+        "agent_id": "cad-unifilar",
+        "mode": "mock",
+        "exchange": "DXF ASCII real + DWG mock",
+        "detail": "El DXF se genera desde el PEM; el DWG es un marcador IXENTIA-MOCK-DWG, no un DWG de Autodesk.",
+    },
+    {
+        "id": "menfis-go",
+        "name": "Menfis",
+        "agent_id": "budget-engineer",
+        "mode": "mock",
+        "exchange": "BC3 FIEBDC-3 + XML ixentia-menfis-mock/1",
+        "detail": "Precios de prueba. La importación real requiere Local Bridge y licencia de Menfis.",
+    },
+    {
+        "id": "local-bridge",
+        "name": "Ixentia Local Bridge",
+        "agent_id": None,
+        "mode": "needs_configuration",
+        "exchange": "Diseño en docs/local-bridge.md",
+        "detail": "No implementado. Ningún resultado se marca como real mientras no haya un bridge emparejado.",
+    },
+)
+
+
+class ConnectorOut(BaseModel):
+    id: str
+    name: str
+    agent_id: str | None
+    mode: str
+    exchange: str
+    detail: str
+
+
 class JobIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     project_code: str = Field(min_length=1, max_length=64)
@@ -25,6 +70,12 @@ def _principal(request: Request) -> dict:
     if not isinstance(user, dict):
         raise HTTPException(status_code=401, detail="No autorizado")
     return user
+
+
+@router.get("/api/v1/integrations/connectors", response_model=list[ConnectorOut])
+async def connectors(request: Request) -> list[ConnectorOut]:
+    _principal(request)
+    return [ConnectorOut(**item) for item in CONNECTORS]
 
 
 @router.post("/api/v1/integrations/caneco/jobs", status_code=201)

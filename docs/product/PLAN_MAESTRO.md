@@ -3,7 +3,7 @@
 
 **Documento de especificación para Cursor**  
 **Fecha de referencia:** 3 de diciembre de 2026  
-**Estado:** especificación de arquitectura; sin implementación  
+**Estado:** especificación de producto. El MVP de las fases 0 a 7 está implementado. Encima, en diciembre de 2026, está la capa multiagente: doce departamentos, PEM versionado, orquestador, propuestas de cambio y Workspace IA. Eso se documenta en `docs/phases/FASE_8.md` y `docs/workspace-ia.md`, y no es la «Fase 8 — Piloto» de la sección 15 de este plan: el piloto con datos reales y las integraciones reales siguen pendientes. El estado del código está en `docs/estado-actual.md`. La validación humana está en `docs/agentes-y-validacion.md`. Si esta especificación choca con `SECURITY_GUIDELINES.md`, manda la guía de seguridad.  
 **Producto:** Ixentia Engineering  
 **Repositorio:** https://github.com/Davidgt1/ixentia_engineering.git  
 **Nombre técnico del proyecto:** `ixentia_engineering`  
@@ -1234,6 +1234,8 @@ Modelo lógico de unifilar, capas, bloques, entidades y DXF de demostración en 
 `quality-service` completo: cruce de documentos, matriz requisitos-evidencias, incidencias, diff de revisiones, análisis de impacto, trazabilidad de correcciones y datos para el dashboard. El cruce se hace por API y eventos, no leyendo bases ajenas.
 
 ## Fase 8 — Piloto con una ingeniería
+
+Esta fase del plan no está hecha. La nota `docs/phases/FASE_8.md` describe otra cosa: la capa multiagente entregada en diciembre de 2026 (orquestador, PEM, propuestas y Workspace IA), todavía con datos ficticios y conectores mock.
 
 Datos reales anonimizados con autorización. Entrevistas y casos de prueba. Medición de baseline. Ahorro de tiempo. Revisión de falsos positivos y falsos negativos. Piloto pagado. Revisión de retención, residencia y acuerdo de tratamiento antes de cargar datos reales.
 

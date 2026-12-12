@@ -2,6 +2,10 @@
 
 Documentos, extraccion y busqueda por tenant.
 
+## Estado en diciembre de 2026
+
+La subida de documentos del expediente sigue en document-service. La búsqueda normativa de los agentes es otra cosa: un índice BM25 local del REBT, montado en solo lectura, que no ingiere todavía los PDF que sube el usuario. Ver `docs/workspace-ia.md` y `knowledge/README.md`.
+
 ## Checklist de SECURITY_GUIDELINES.md, seccion 9
 
 - La subida exige JWT. Un rol `viewer` recibe 403. Otro tenant recibe 404 aunque conozca el identificador.

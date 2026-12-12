@@ -38,6 +38,18 @@ _RLS = (
     "DROP POLICY IF EXISTS tenant_deliverables ON deliverables",
     "CREATE POLICY tenant_deliverables ON deliverables USING (tenant_id = current_setting('app.tenant_id', true)) "
     "WITH CHECK (tenant_id = current_setting('app.tenant_id', true))",
+    "ALTER TABLE pem_changes ENABLE ROW LEVEL SECURITY",
+    "ALTER TABLE pem_changes FORCE ROW LEVEL SECURITY",
+    "DROP POLICY IF EXISTS tenant_pem_changes ON pem_changes",
+    "CREATE POLICY tenant_pem_changes ON pem_changes USING (tenant_id = current_setting('app.tenant_id', true)) "
+    "WITH CHECK (tenant_id = current_setting('app.tenant_id', true))",
+)
+_COLUMNS = (
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS building_use VARCHAR(40) NOT NULL DEFAULT ''",
+    "ALTER TABLE projects ADD COLUMN IF NOT EXISTS pem_version INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE circuits ADD COLUMN IF NOT EXISTS section_mm2 DOUBLE PRECISION",
+    "ALTER TABLE circuits ADD COLUMN IF NOT EXISTS protection_a INTEGER",
+    "ALTER TABLE circuits ADD COLUMN IF NOT EXISTS conductor VARCHAR(8) NOT NULL DEFAULT 'Cu'",
 )
 
 
@@ -69,7 +81,7 @@ async def init_db() -> None:
         await connection.run_sync(OutboxBase.metadata.create_all)
         if connection.dialect.name != "postgresql":
             return
-        for statement in _RLS:
+        for statement in (*_COLUMNS, *_RLS):
             await connection.execute(text(statement))
 
 

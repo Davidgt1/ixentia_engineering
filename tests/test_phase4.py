@@ -99,3 +99,8 @@ async def test_requirement_approval_and_roles(clients, jwt_keys: tuple[str, str]
     assert approved.status_code == 201
     missing = await quality.get("/api/v1/requirements")
     assert missing.status_code == 401
+    listed = await quality.get("/api/v1/requirements", headers=_headers(private, "quality-service"))
+    assert listed.status_code == 200
+    assert listed.json()[0]["code"] == "R1"
+    foreign = await quality.get("/api/v1/requirements", headers=_headers(private, "quality-service", tenant=OTHER))
+    assert foreign.json() == []

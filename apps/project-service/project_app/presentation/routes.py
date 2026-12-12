@@ -11,7 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from project_app.infrastructure.db import bind_tenant, get_session
-from project_app.infrastructure.models import Board, Circuit, Deliverable, Equipment, Project
+from project_app.infrastructure.models import Board, Circuit, Deliverable, Equipment, PemChange, Project
 
 router = APIRouter()
 WRITERS = {"admin", "engineer"}
@@ -24,6 +24,7 @@ class ProjectIn(BaseModel):
     project_type: str = Field(default="bt", max_length=40)
     country: str = Field(default="ES", max_length=80)
     region: str = Field(default="", max_length=80)
+    building_use: str = Field(default="", max_length=40)
 
 
 class ProjectOut(BaseModel):
@@ -35,6 +36,8 @@ class ProjectOut(BaseModel):
     region: str
     status: str
     revision: str
+    building_use: str = ""
+    pem_version: int = 1
 
 
 class BoardIn(BaseModel):
@@ -60,6 +63,8 @@ class CircuitIn(BaseModel):
     phases: int = Field(default=1, ge=1, le=3)
     power_w: int = Field(default=0, ge=0, le=10_000_000)
     length_m: int = Field(default=0, ge=0, le=100_000)
+    section_mm2: float | None = Field(default=None, ge=0.5, le=630)
+    protection_a: int | None = Field(default=None, ge=1, le=6300)
 
 
 class CircuitOut(CircuitIn):
@@ -123,6 +128,8 @@ def _to_project(project: Project) -> ProjectOut:
         region=project.region,
         status=project.status,
         revision=project.revision,
+        building_use=project.building_use,
+        pem_version=project.pem_version,
     )
 
 
@@ -148,6 +155,8 @@ async def create_project(body: ProjectIn, request: Request, session: AsyncSessio
         project_type=body.project_type,
         country=body.country,
         region=body.region,
+        building_use=body.building_use,
+        pem_version=1,
         status="draft",
         revision="A",
         created_at=now,
@@ -243,6 +252,36 @@ async def create_circuit(
     return CircuitOut(id=circuit.id, project_id=project_id, **body.model_dump())
 
 
+@router.get("/api/v1/projects/{project_id}/circuits", response_model=list[CircuitOut])
+async def list_circuits(
+    project_id: str, request: Request, session: AsyncSession = Depends(get_session)
+) -> list[CircuitOut]:
+    principal = _principal(request)
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    await _project(session, tenant_id, project_id)
+    rows = (
+        await session.scalars(select(Circuit).where(Circuit.project_id == project_id, Circuit.tenant_id == tenant_id))
+    ).all()
+    return [_circuit_out(row) for row in rows]
+
+
+def _circuit_out(row: Circuit) -> CircuitOut:
+    return CircuitOut(
+        id=row.id,
+        project_id=row.project_id,
+        board_id=row.board_id,
+        tag=row.tag,
+        description=row.description,
+        voltage_v=row.voltage_v,
+        phases=row.phases,
+        power_w=row.power_w,
+        length_m=row.length_m,
+        section_mm2=row.section_mm2,
+        protection_a=row.protection_a,
+    )
+
+
 @router.post("/api/v1/projects/{project_id}/equipment", response_model=EquipmentOut, status_code=201)
 async def create_equipment(
     project_id: str, body: EquipmentIn, request: Request, session: AsyncSession = Depends(get_session)
@@ -262,6 +301,32 @@ async def create_equipment(
     session.add(item)
     await session.commit()
     return EquipmentOut(id=item.id, project_id=project_id, **body.model_dump())
+
+
+@router.get("/api/v1/projects/{project_id}/equipment", response_model=list[EquipmentOut])
+async def list_equipment(
+    project_id: str, request: Request, session: AsyncSession = Depends(get_session)
+) -> list[EquipmentOut]:
+    principal = _principal(request)
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    await _project(session, tenant_id, project_id)
+    rows = (
+        await session.scalars(
+            select(Equipment).where(Equipment.project_id == project_id, Equipment.tenant_id == tenant_id)
+        )
+    ).all()
+    return [
+        EquipmentOut(
+            id=row.id,
+            project_id=row.project_id,
+            tag=row.tag,
+            asset_type=row.asset_type,
+            manufacturer=row.manufacturer,
+            model=row.model,
+        )
+        for row in rows
+    ]
 
 
 @router.post("/api/v1/projects/{project_id}/deliverables", response_model=DeliverableOut, status_code=201)
@@ -284,3 +349,182 @@ async def create_deliverable(
     session.add(item)
     await session.commit()
     return DeliverableOut(id=item.id, project_id=project_id, revision="A", status="draft", **body.model_dump())
+
+
+@router.get("/api/v1/projects/{project_id}/deliverables", response_model=list[DeliverableOut])
+async def list_deliverables(
+    project_id: str, request: Request, session: AsyncSession = Depends(get_session)
+) -> list[DeliverableOut]:
+    principal = _principal(request)
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    await _project(session, tenant_id, project_id)
+    rows = (
+        await session.scalars(
+            select(Deliverable).where(Deliverable.project_id == project_id, Deliverable.tenant_id == tenant_id)
+        )
+    ).all()
+    return [
+        DeliverableOut(
+            id=row.id,
+            project_id=row.project_id,
+            code=row.code,
+            name=row.name,
+            discipline=row.discipline,
+            revision=row.revision,
+            status=row.status,
+        )
+        for row in rows
+    ]
+
+
+SECTIONS_MM2 = {1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300}
+PROTECTIONS_A = {6, 10, 16, 20, 25, 32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 400, 630}
+OPERATION_FIELDS = {
+    "set_circuit_power": "power_w",
+    "set_circuit_length": "length_m",
+    "set_circuit_section": "section_mm2",
+    "set_circuit_protection": "protection_a",
+}
+APPROVERS = {"admin", "reviewer"}
+
+
+class PemOut(BaseModel):
+    project: ProjectOut
+    boards: list[BoardOut]
+    circuits: list[CircuitOut]
+    equipment: list[EquipmentOut]
+    deliverables: list[DeliverableOut]
+
+
+class OperationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    base_version: int = Field(ge=1, le=1_000_000)
+    operation: str = Field(
+        pattern="^(set_circuit_power|set_circuit_length|set_circuit_section|set_circuit_protection)$"
+    )
+    target_id: str = Field(min_length=36, max_length=36)
+    value: float = Field(ge=0, le=10_000_000)
+    proposal_id: str | None = Field(default=None, min_length=36, max_length=36)
+
+
+class PemChangeOut(BaseModel):
+    id: str
+    version: int
+    operation: str
+    target_id: str
+    before: dict
+    after: dict
+    actor_id: str
+    proposal_id: str | None
+    created_at: datetime
+
+
+def _change_out(row: PemChange) -> PemChangeOut:
+    return PemChangeOut(
+        id=row.id,
+        version=row.version,
+        operation=row.operation,
+        target_id=row.target_id,
+        before=row.before,
+        after=row.after,
+        actor_id=row.actor_id,
+        proposal_id=row.proposal_id,
+        created_at=row.created_at,
+    )
+
+
+def _checked_value(operation: str, value: float) -> float | int:
+    if operation == "set_circuit_section":
+        if value not in SECTIONS_MM2:
+            raise HTTPException(status_code=422, detail="Datos no validos")
+        return float(value)
+    if operation == "set_circuit_protection":
+        if value not in PROTECTIONS_A:
+            raise HTTPException(status_code=422, detail="Datos no validos")
+        return int(value)
+    if value != int(value):
+        raise HTTPException(status_code=422, detail="Datos no validos")
+    return int(value)
+
+
+@router.get("/api/v1/projects/{project_id}/pem", response_model=PemOut)
+async def get_pem(project_id: str, request: Request, session: AsyncSession = Depends(get_session)) -> PemOut:
+    principal = _principal(request)
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    project = await _project(session, tenant_id, project_id)
+    boards = await list_boards(project_id, request, session)
+    circuits = await list_circuits(project_id, request, session)
+    equipment = await list_equipment(project_id, request, session)
+    deliverables = await list_deliverables(project_id, request, session)
+    return PemOut(
+        project=_to_project(project),
+        boards=boards,
+        circuits=circuits,
+        equipment=equipment,
+        deliverables=deliverables,
+    )
+
+
+@router.post("/api/v1/projects/{project_id}/pem/operations", response_model=PemChangeOut, status_code=201)
+async def apply_operation(
+    project_id: str, body: OperationIn, request: Request, session: AsyncSession = Depends(get_session)
+) -> PemChangeOut:
+    principal = _principal(request)
+    if principal.get("role") not in APPROVERS:
+        raise HTTPException(status_code=403, detail="Prohibido")
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    project = await _project(session, tenant_id, project_id)
+    if project.pem_version != body.base_version:
+        raise HTTPException(status_code=409, detail="Conflicto")
+    circuit = await session.scalar(
+        select(Circuit).where(
+            Circuit.id == body.target_id, Circuit.tenant_id == tenant_id, Circuit.project_id == project_id
+        )
+    )
+    if circuit is None:
+        raise HTTPException(status_code=404, detail="No encontrado")
+    field = OPERATION_FIELDS[body.operation]
+    value = _checked_value(body.operation, body.value)
+    before = {field: getattr(circuit, field)}
+    setattr(circuit, field, value)
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    project.pem_version += 1
+    project.updated_at = now
+    change = PemChange(
+        id=str(uuid4()),
+        tenant_id=tenant_id,
+        project_id=project_id,
+        version=project.pem_version,
+        operation=body.operation,
+        target_id=body.target_id,
+        before=before,
+        after={field: value},
+        actor_id=str(principal["sub"]),
+        proposal_id=body.proposal_id,
+        created_at=now,
+    )
+    session.add(change)
+    await session.commit()
+    return _change_out(change)
+
+
+@router.get("/api/v1/projects/{project_id}/pem/changes", response_model=list[PemChangeOut])
+async def list_pem_changes(
+    project_id: str, request: Request, session: AsyncSession = Depends(get_session)
+) -> list[PemChangeOut]:
+    principal = _principal(request)
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    await _project(session, tenant_id, project_id)
+    rows = (
+        await session.scalars(
+            select(PemChange)
+            .where(PemChange.project_id == project_id, PemChange.tenant_id == tenant_id)
+            .order_by(PemChange.version.desc())
+            .limit(200)
+        )
+    ).all()
+    return [_change_out(row) for row in rows]

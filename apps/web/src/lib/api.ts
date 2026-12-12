@@ -23,6 +23,245 @@ export type Project = {
   id: string;
   code: string;
   name: string;
+  project_type: string;
+  country: string;
+  region: string;
   status: string;
   revision: string;
+  building_use?: string;
+  pem_version?: number;
+};
+
+export type Board = {
+  id: string;
+  project_id: string;
+  tag: string;
+  name: string;
+  voltage_v: number;
+  phases: number;
+  earthing_system: string;
+};
+
+export type Circuit = {
+  id: string;
+  project_id: string;
+  board_id: string;
+  tag: string;
+  description: string;
+  voltage_v: number;
+  phases: number;
+  power_w: number;
+  length_m: number;
+  section_mm2?: number | null;
+  protection_a?: number | null;
+};
+
+export type Equipment = {
+  id: string;
+  tag: string;
+  asset_type: string;
+  manufacturer: string;
+  model: string;
+};
+
+export type Deliverable = {
+  id: string;
+  code: string;
+  name: string;
+  discipline: string;
+  revision: string;
+  status: string;
+};
+
+export type Requirement = {
+  id: string;
+  project_id: string;
+  code: string;
+  description: string;
+  status: string;
+};
+
+export type Issue = {
+  id: string;
+  project_id: string;
+  description: string;
+  severity: string;
+  status: string;
+};
+
+export type Change = {
+  id: string;
+  project_id: string;
+  description: string;
+  old_revision: string;
+  new_revision: string;
+  impact_level: string;
+};
+
+export type Finding = {
+  code: string;
+  severity: "info" | "warning" | "error" | "blocking";
+  message: string;
+  target_id: string | null;
+};
+
+export type Citation = {
+  source_id: string;
+  document: string;
+  edition: string;
+  itc: string;
+  itc_title: string;
+  section: string;
+  page_start: number;
+  page_end: number;
+  excerpt: string;
+  kind: "obligation" | "recommendation" | "informative";
+  score: number;
+};
+
+export type ArtifactRef = {
+  id: string;
+  name: string;
+  kind: string;
+  media_type: string;
+  connector: string;
+  connector_mode: string;
+  size: number;
+};
+
+export type AgentOutput = {
+  summary: string;
+  findings: (string | Finding)[];
+  risks: string[];
+  recommended_actions: string[];
+  missing_information?: string[];
+  approval_required: boolean;
+  confidence: number;
+  provider_mode: string;
+  status?: string;
+  citations?: Citation[];
+  artifacts?: ArtifactRef[];
+  open_questions?: string[];
+  warnings?: string[];
+  blocking_issues?: string[];
+  assumptions?: string[];
+  pem_version?: number;
+};
+
+export type AgentTask = {
+  id: string;
+  orchestration_id: string;
+  parent_task_id: string | null;
+  project_id: string;
+  agent_id: string;
+  status: string;
+  input_refs: string[];
+  acceptance_criteria: string[];
+  attempts: number;
+  max_attempts: number;
+  timeout_s: number;
+  run_id: string | null;
+  summary: string | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+};
+
+export type Orchestration = {
+  id: string;
+  project_id: string;
+  actor_id: string;
+  instruction: string;
+  intent: string;
+  plan: string[];
+  status: string;
+  pem_version: number;
+  created_at: string;
+  updated_at: string;
+  tasks: AgentTask[];
+};
+
+export type Proposal = {
+  id: string;
+  project_id: string;
+  orchestration_id: string;
+  agent_id: string;
+  requested_by: string;
+  operation: string;
+  target_id: string;
+  target_label: string;
+  field: string;
+  before: Record<string, number | null>;
+  after: Record<string, number>;
+  reason: string;
+  risk: "low" | "medium" | "high";
+  affected: string[];
+  base_version: number;
+  status: string;
+  decided_by: string | null;
+  decided_at: string | null;
+  comment: string | null;
+  applied_version: number | null;
+  created_at: string;
+};
+
+export type Artifact = ArtifactRef & {
+  project_id: string;
+  agent_id: string;
+  pem_version: number;
+  created_at: string;
+};
+
+export type ArtifactContent = Artifact & { content: string };
+
+export type Pem = {
+  project: Project;
+  boards: Board[];
+  circuits: Circuit[];
+  equipment: Equipment[];
+  deliverables: Deliverable[];
+};
+
+export type Connector = {
+  id: string;
+  name: string;
+  agent_id: string | null;
+  mode: string;
+  exchange: string;
+  detail: string;
+};
+
+export type AgentRun = {
+  id: string;
+  agent_id: string;
+  output: AgentOutput;
+  project_id: string | null;
+  created_at: string | null;
+};
+
+export type Validation = {
+  project_id: string;
+  agent_id: string;
+  run_id: string;
+  status: string;
+  reviewer_id: string | null;
+  comment: string | null;
+  updated_at: string;
+};
+
+export type Me = {
+  display_name: string;
+  role: string;
+};
+
+export type BudgetItem = {
+  id: string;
+  chapter: string;
+  code: string;
+  description: string;
+  unit: string;
+  quantity: number;
+  unit_price: number;
+  amount: number;
 };
