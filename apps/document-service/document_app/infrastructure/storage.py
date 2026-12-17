@@ -37,6 +37,16 @@ async def put_object(session: AsyncSession, key: str, content: bytes) -> None:
     client.put_object(bucket, key, io.BytesIO(content), len(content))
 
 
+async def delete_object(session: AsyncSession, key: str) -> None:
+    endpoint = os.getenv("MINIO_ENDPOINT", "").strip()
+    if not endpoint:
+        blob = await session.scalar(select(StoredBlob).where(StoredBlob.storage_key == key))
+        if blob is not None:
+            await session.delete(blob)
+        return
+    _minio().remove_object(os.getenv("MINIO_BUCKET", "documents"), key)
+
+
 async def get_object(session: AsyncSession, key: str) -> bytes:
     endpoint = os.getenv("MINIO_ENDPOINT", "").strip()
     if not endpoint:

@@ -51,13 +51,13 @@ El riesgo no viene del servidor. `lib/format.ts` lo calcula en el cliente: incid
 
 ### Proyectos (`pages/Projects.tsx` y `pages/ProjectDetail.tsx`)
 
-La lista muestra código, nombre, circuitos, potencia, presupuesto, validación de agentes x/12 con su barra, requisitos aprobados, estado y riesgo.
+La lista muestra código, nombre, circuitos, potencia, presupuesto, validación de agentes x/12 con su barra, requisitos aprobados, estado y riesgo. **Nuevo proyecto** abre código y nombre. Al crear, `POST /api/v1/projects` guarda un borrador de baja tensión y la aplicación selecciona ese expediente en el Workspace. Un visor no puede crearlo: el servidor responde 403 y la pantalla dice que no se ha podido crear.
 
 La ficha lleva en la cabecera "Validado" o "Validación x/12" y tiene siete pestañas:
 
 | Pestaña | Qué muestra |
 | --- | --- |
-| Validación | `ValidationChain`: los doce departamentos por fase, con su estado. Pulsar uno abre ese departamento en este proyecto |
+| Validación | `ValidationChain`: las siete partes del expediente. Pulsar una abre esa parte en este proyecto |
 | Unifilar | `UnifilarDiagram`: acometida, cuadros y circuitos. React Flow encaja la vista al cambiar el número de nodos |
 | Gemelo 3D | `SwitchgearScene`, cargado con `lazy`. Armarios, aparatos y embarrado. Se puede orbitar |
 | Equipos | Tabla de aparamenta del proyecto |
@@ -69,70 +69,49 @@ Las tablas y listas de estas pestañas están en `components/ProjectSections.tsx
 
 ### Workspace IA (`pages/Workspace.tsx`)
 
-Pantalla de trabajo con el orquestador. Usa el proyecto activo. Tres zonas:
+Dos zonas que ocupan el alto de la pantalla. El separador solo reparte la anchura, a partir de 1280 px. Arrastrarlo usa el cursor de redimensionar columnas. La anchura del asistente se guarda en `sessionStorage` (`ixentia.assistant-width`), entre 320 px y el ancho libre menos 360 px.
 
-- **Explorador** (izquierda): proyecto y versión del PEM, árbol de cuadros y circuitos con potencia, sección y protección, y la lista de ficheros generados con su modo (mock, interno). Pulsar un fichero lo abre en la pestaña Artefacto.
-- **Área de trabajo** (centro), con pestañas:
-  - Tareas: `TaskBoard`, una tarjeta por agente de la orquestación elegida con su estado (`TASK_VIEW`). Al pulsar una se abre la ventana del agente: resumen, hallazgos por severidad, bloqueos, preguntas, avisos, supuestos, citas e impacto aguas abajo.
-  - Cambios: `ProposalReview`. Cada propuesta enseña el antes tachado y el después, motivo, riesgo y entregables afectados. Aceptar y Rechazar solo para `admin` y `reviewer`. Debajo, el historial de decisiones.
-  - Artefacto: `ArtifactViewer`. El contenido va en un `<pre>`, con un aviso fijo si el fichero es mock y enlace de descarga.
-  - Normativa: `NormativaSearch`, búsqueda con filtro de ITC y `CitationList`.
-- **Panel del orquestador** (derecha): orquestaciones del proyecto como conversación, atajos (expediente completo, revisar secciones y caídas, presupuesto con exportación a Menfis, unifilar), instrucción libre y botón de cancelar mientras corre.
+- **Izquierda.** `proyecto.md` en vista previa (`lib/projectDocument.ts` y `components/Markdown.tsx`). No hay pestañas ni una etiqueta «Proyecto». El Markdown se pinta como elementos de React, sin HTML. Encabezado, premisas, cuadros y circuitos, propuestas abiertas y nombres de fichero. Se vuelve a pintar cuando cambian el PEM, las propuestas o los ficheros (consulta cada 3 s).
+- **Derecha.** El asistente. El cuadro de texto es una sola caja: el texto arriba, el modelo y el envío dentro del mismo borde. El selector de modelo abre hacia arriba y guarda la elección en `ixentia.model`. Enter envía; Mayús+Enter añade una línea.
 
-Las piezas están en `components/EngineeringPanels.tsx` y se reutilizan en los departamentos. El significado de cada estado está en [workspace-ia.md](workspace-ia.md).
+Si faltan premisas, el asistente pregunta la siguiente en el chat, con botones cuando la respuesta es cerrada, y no llama a OpenAI. Si el cuadro ya existe, anota la premisa sin crear otro. En un expediente sin circuitos, cuando la lista está completa, el documento pasa a tener cuadro y circuitos, y los atajos del orquestador vuelven a mostrarse: expediente completo, secciones y caídas, presupuesto con Menfis, unifilar. Esas piezas y la revisión de cambios, el visor y la normativa siguen en los departamentos (`components/EngineeringPanels.tsx`). El significado de cada estado está en [workspace-ia.md](workspace-ia.md).
 
-### Departamentos (`pages/Department.tsx`)
+### Partes del expediente (`pages/Department.tsx`)
 
-Una página por agente, con la misma estructura. Las reglas de validación están en [agentes-y-validacion.md](agentes-y-validacion.md).
+Siete páginas, una por parte del expediente de pública concurrencia. Cada una muestra solo su trozo de `proyecto.md`, el mismo asistente del Workspace y un botón para aceptar el trabajo de esa parte. La barra señala si no ha empezado, está trabajando, espera aprobación, está en orden o tiene fallos. Un `admin` o un `reviewer` acepta; el servidor vuelve a comprobar el rol y la jerarquía. La supervisión solo se mira: no lanza ni acepta.
 
-- Cabecera: icono, nombre, misión y selector de proyecto (`ProjectSelect`). Cambiar el proyecto aquí cambia el proyecto activo de toda la barra lateral.
-- "Qué comprueba el agente": tres comprobaciones fijas de `lib/departments.ts`.
-- El trabajo del departamento, a la izquierda.
-- `AgentPanel`, a la derecha.
-
-| Departamento | Trabajo que enseña |
+| Parte | Qué se ve además del historial |
 | --- | --- |
-| Requisitos | Cobertura de requisitos aprobados y lista |
-| Normativa | Buscador de normativa con citas |
-| Diseño eléctrico | Tabla de circuitos del PEM y revisión de cambios propuestos |
-| Cálculo eléctrico | Unifilar seleccionable, intensidad estimada del circuito, barras de carga, simulación Caneco, tabla de circuitos del PEM y revisión de cambios |
-| Equipos | Aparamenta del proyecto |
-| CAD unifilar | Unifilar o gemelo 3D, y cifras de coherencia (cuadros, circuitos, circuitos sin cuadro) |
-| Mediciones | Longitud de línea por circuito, tabla de circuitos y aparamenta |
-| Presupuesto | `BudgetPage`: partidas, barras por capítulo e importación BC3 de ejemplo |
-| Documentación | Entregables y documentos del proyecto, con subida |
-| QA técnico | Incidencias abiertas y requisitos |
-| Impacto de revisión | Cambios de revisión con su impacto calculado por quality-service |
-| Ingeniero jefe | Dictamen (válido o en validación), avance x/12 y la cadena completa |
+| Memoria | Requisitos y entregables |
+| Normativa | Solo las citas que dejó el agente |
+| Cálculos | Intensidad estimada, circuitos, aparamenta y estado del conector. Caneco sigue en mock |
+| Alumbrado | Si el encargo dijo que la iluminación y las emergencias ya estaban definidas, y los circuitos cuyo nombre lo indica. Sin luminarias inventadas |
+| Planos | Unifilar |
+| Presupuesto | Mediciones y partidas |
+| Revisión | Incidencias, cambios y dictamen x/12 |
 
-Cálculo eléctrico, CAD unifilar, Mediciones, Presupuesto y Documentación enseñan además, debajo del trabajo, los ficheros que ha generado su agente (`AgentFiles`), con visor.
+Memoria, Cálculos, Planos y Presupuesto enseñan también los ficheros de sus especialistas.
 
-La intensidad estimada de Cálculo eléctrico es `P / (V · 0,9)` en monofásica y `P / (√3 · V · 0,9)` en trifásica. El texto dice que no sustituye el cálculo de sección. "Lanzar simulación" llama a `POST /api/v1/integrations/caneco/jobs`; la lista solo recuerda los trabajos de esa visita y el aviso "Resultado no validado" no se puede ocultar.
-
-### Panel del agente (`components/AgentPanel.tsx`)
-
-- Fase, nombre del agente y estado en el proyecto.
-- "Depende de": cada requisito previo con su estado.
-- Instrucción editable y botón "Ejecutar agente" (o "Repetir el trabajo" si ya hay uno). Hace `POST /api/v1/agents/orchestrations` con `agents: [agent_id]`, consulta la orquestación hasta que termina e invalida `runs`, `validations`, `proposals` y `artifacts`.
-- Último trabajo: resumen, bloqueos, preguntas abiertas, riesgos, acciones, número de citas y ficheros, versión del PEM, confianza y proveedor (determinista, mock o Claude). Si ya hay decisión, su comentario.
-- "Tu verificación": con el trabajo en `pending`, comentario opcional y botones Verificar y Rechazar. Los dos botones se desactivan si el rol no es `admin` ni `reviewer`; Verificar, además, si falta algún requisito previo. El panel dice por qué. El servidor repite las dos comprobaciones.
-
-Los errores se muestran como un texto genérico; no se pinta la respuesta del servidor.
+La intensidad estimada es `P / (V · 0,9)` en monofásica y `P / (√3 · V · 0,9)` en trifásica. El texto dice que no sustituye el cálculo de sección. "Lanzar simulación" llama a `POST /api/v1/integrations/caneco/jobs`; la lista solo recuerda los trabajos de esa visita y el aviso "Resultado no validado" no se puede ocultar. Los errores se muestran como un texto genérico.
 
 ### Agentes IA (`pages/Agents.tsx`)
 
-Pantalla de supervisión. No ejecuta agentes: lleva al departamento.
+Pantalla de supervisión de los siete apartados del expediente. No lanza ni acepta nada, y los nodos no se pulsan.
 
-- Cabecera con proyectos validados, trabajos por verificar y rechazados, y selector de proyecto.
-- "Jerarquía de validación": React Flow con un nodo por departamento, en columnas por fase. El color del nodo es el estado en el proyecto elegido. Las aristas salen de `requires`, toman el color del departamento de origen y se animan cuando está verificado.
-- "Estado por proyecto y agente": matriz de todos los proyectos por los doce departamentos. Cada celda abre ese departamento en ese proyecto.
-- "Historial del proyecto": ejecuciones del proyecto, con su estado o "Sustituido" si hay un trabajo más reciente del mismo agente, y el comentario de la revisión.
+- Cabecera con proyectos en orden, partes por verificar y partes con fallos, y selector de proyecto.
+- Grafo en fila: Memoria, Normativa, Cálculos, Alumbrado, Planos, Presupuesto y Revisión. El color es el estado de esa parte en el proyecto elegido.
+- Matriz de proyectos por esas siete partes.
+- Historial del proyecto, agrupado por la parte a la que pertenece cada trabajo.
+
+### Perfil (`pages/Profile.tsx`)
+
+Nombre, usuario y contraseña. Guardar el perfil y cambiar la contraseña envían la contraseña actual. Crear un workspace usa `POST /api/v1/auth/workspaces`. Renombrar usa `POST /api/v1/auth/workspaces/{id}/name`. Abrir uno cambia la sesión. Knowledge Studio ya no tiene entrada en la aplicación.
 
 ### Piezas de validación
 
-- `lib/departments.ts`: los doce departamentos (id, nombre, fase, icono, requisitos, misión, comprobaciones, instrucción), `STATUS_VIEW` con texto y color de cada estado, `statusMap`, `blockers` y `verifiedCount`.
-- `components/ValidationChain.tsx`: `StatusDot` y la cadena por fases que usan la ficha y el Ingeniero jefe.
-- `lib/queries.ts`: `useValidations` (clave `validations`) y `useMe` (clave `me`). Para el Workspace: `useOrchestrations` y `useOrchestration` (se refrescan mientras corre), `useTasks` (cada 5 s), `useProposals`, `useArtifacts`, `useArtifact`, `usePem`, `useConnectors` y `useCitations`.
+- `lib/departments.ts`: los doce especialistas y las siete partes (`PARTS`) que los agrupan. `partStatus` resume el estado de la parte. `STATUS_VIEW`, `statusMap`, `blockers` y `verifiedCount` siguen igual.
+- `components/ValidationChain.tsx`: `StatusDot` y las siete partes. La ficha y la revisión las usan.
+- `lib/queries.ts`: `useValidations` (clave `validations`) y `useMe` (clave `me`). Para el Workspace: `useOrchestrations` y `useOrchestration` (se refrescan mientras corre), `useTasks` (cada 5 s), `useProposals`, `useArtifacts`, `useArtifact`, `usePem`, `useConnectors`, `useCitations` y `useCodexModels`.
 
 | Estado | Texto | Color |
 | --- | --- | --- |
@@ -144,19 +123,20 @@ Pantalla de supervisión. No ejecuta agentes: lleva al departamento.
 
 ## Layout
 
-`components/Layout.tsx` pinta la barra lateral en tres grupos:
+`components/Layout.tsx` pinta la barra lateral. El botón de plegar está en la cabecera de la propia barra, junto a la marca, no en la barra superior. Abierta mide 256 px. Plegada mide 56 px y deja el icono de cada entrada, con el nombre en `title` y `aria-label`. El aviso de cálculos simulados se oculta al plegar.
 
 - General: Command Center, Proyectos y Workspace IA.
-- Departamentos: los doce, con el número de fase y un `StatusDot` del proyecto activo, cuyo código aparece junto al título del grupo.
-- Supervisión: Agentes IA.
+- Expediente: las siete partes, con un `StatusDot` del proyecto activo. Encima, el selector de workspace: cambiarlo llama a `POST /api/v1/auth/workspaces/{id}/open` y deja la sesión en ese tenant.
+- Supervisión: Agentes IA, los siete apartados.
+- Cuenta: Perfil.
 
-Debajo, el aviso de que los agentes y los resultados de fabricante son simulados y de que la validación la decide una persona. La cabecera enseña el usuario de `GET /api/v1/auth/me`. Salir llama al logout y limpia el estado local.
+La cabecera enseña el usuario de `GET /api/v1/auth/me` y abre el perfil. Salir llama a `POST /api/v1/auth/logout` y limpia el estado local.
 
-`App.tsx` guarda la sección, el proyecto abierto en la ficha y el proyecto elegido. Si no se ha elegido ninguno, el activo es el primero de la lista.
+`App.tsx` guarda la sección, el proyecto abierto en la ficha y el proyecto elegido. Si no se ha elegido ninguno, el activo es el primero de la lista. Al cargar, `authed` empieza sin decidir: se llama a `GET /api/v1/auth/me` y, si responde, se entra sin volver a pedir la contraseña. Crear un proyecto desde Proyectos deja elegido ese id y abre el Workspace.
 
 ## Datos en el cliente
 
-`lib/api.ts` envía `credentials: "include"` y, en POST, PUT, PATCH y DELETE, la cabecera `X-CSRF-Token` leída de la cookie `csrf_token` (esa cookie no es HttpOnly; la de sesión sí). No guarda el JWT en `localStorage`.
+`lib/api.ts` envía `credentials: "include"` y, en POST, PUT, PATCH y DELETE, la cabecera `X-CSRF-Token` leída de la cookie `csrf_token` (esa cookie no es HttpOnly; la de sesión sí). No guarda el JWT en `localStorage`. Un 401 que no sea el login ni el refresco llama una vez a `POST /api/v1/auth/refresh` y reintenta.
 
 `lib/queries.ts` agrupa las lecturas. `usePortfolio` pide circuitos y presupuesto de cada proyecto para las tarjetas y el panel. React Query reintenta una vez y no refetch al volver a la pestaña.
 
@@ -180,4 +160,4 @@ Recharts 2.15 avisa de que esa rama ya no recibe mantenimiento. Está fijada en 
 
 ## Qué no hace la interfaz
 
-No elige el nivel de impacto de un cambio de revisión: lo calcula quality-service. No aplica cambios al PEM: acepta propuestas y el servidor comprueba rol y versión. No marca un cálculo mock como validado. No interpreta como HTML el contenido de los ficheros generados. No llama a `/mock/` ni a los servicios por su nombre de Docker. No pone secretos en variables `VITE_*`.
+No elige el nivel de impacto de un cambio de revisión: lo calcula quality-service. No aplica secciones ni protecciones por su cuenta: acepta propuestas y el servidor comprueba rol y versión. El alta del cuadro y de los circuitos iniciales sale de las premisas que ha escrito el usuario, no del modelo. No marca un cálculo mock como validado. No interpreta como HTML el `proyecto.md` ni los ficheros generados. No llama a `/mock/` ni a los servicios por su nombre de Docker. No pone secretos en variables `VITE_*`.

@@ -88,6 +88,12 @@ Si la validación es de otro tenant, la respuesta es 404, igual que si no existi
 - **Ficha de proyecto.** La primera pestaña, "Validación", enseña la cadena por fases y el avance x/12.
 - **Command Center y Proyectos.** Proyectos validados, trabajos por verificar y avance de validación por tarjeta.
 
+## Knowledge Studio
+
+Los doce departamentos aparecen también en Knowledge Studio como agentes del sistema, en solo lectura, con sus skills, herramientas y fuentes. Allí se pueden probar sobre un proyecto sin que el resultado cuente: la prueba no deja el departamento en `pending`, no crea propuestas y no guarda ficheros.
+
+Los agentes que crea una organización en Knowledge Studio no entran en esta jerarquía ni en la validación a 12. Si el servidor tiene Claude configurado se pueden probar, y lo que propongan no se aplica solo. Ver [agent-management.md](agent-management.md) y [knowledge-security.md](knowledge-security.md).
+
 ## Qué no hace
 
 Los especialistas calculan con fórmulas de estimación preliminar (ver [workspace-ia.md](workspace-ia.md)). No sustituyen a Caneco ni a un cálculo firmado, y Caneco, ZWCAD y Menfis siguen siendo mock aunque el departamento esté verificado. Con `POST /api/v1/agents/runs` y `MockLLMProvider`, la salida sigue siendo un borrador fijo con confianza 0,2.

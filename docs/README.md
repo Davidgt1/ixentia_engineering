@@ -8,7 +8,13 @@
 | --- | --- |
 | [estado-actual.md](estado-actual.md) | Qué está construido, qué es simulado y qué queda fuera del MVP |
 | [agentes-y-validacion.md](agentes-y-validacion.md) | Núcleo de la aplicación: los doce departamentos-agente, su jerarquía y cómo una persona valida un proyecto |
-| [workspace-ia.md](workspace-ia.md) | Orquestador, PEM versionado, propuestas de cambio, ficheros generados (reales y mock), normativa con citas y pantalla Workspace IA |
+| [workspace-ia.md](workspace-ia.md) | Orquestador, PEM versionado, propuestas de cambio, ficheros generados (reales y mock), normativa con citas, premisas de pública concurrencia y pantalla Workspace IA |
+| [knowledge-studio.md](knowledge-studio.md) | Knowledge Studio: diagnóstico, plan por fases y estado real |
+| [agent-management.md](agent-management.md) | Agentes del sistema y configurables: estados, versiones, Agent Builder y pruebas |
+| [agent-skills.md](agent-skills.md) | Skills versionadas, catálogo de herramientas y fuentes de conocimiento |
+| [document-ingestion.md](document-ingestion.md) | Biblioteca por organización: subida, procesado con PyMuPDF y FTS |
+| [knowledge-rag.md](knowledge-rag.md) | Búsqueda combinada REBT y biblioteca, con citas |
+| [knowledge-security.md](knowledge-security.md) | Límites del modelo, citas y propuestas de los agentes configurables |
 | [local-bridge.md](local-bridge.md) | Diseño, no implementado, del puente local para ejecutar Caneco, CAD y Menfis |
 | [../knowledge/README.md](../knowledge/README.md) | Base de conocimiento de baja tensión: guías, plantillas, índice del REBT y cómo regenerarlo |
 | [arquitectura.md](arquitectura.md) | Microservicios, redes, gateway, datos y flujo de una petición |

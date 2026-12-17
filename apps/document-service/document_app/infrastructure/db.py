@@ -45,16 +45,26 @@ async def init_db() -> None:
             return
         await _ensure_vector(connection)
         await connection.execute(text("ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding_vec vector(32)"))
-        await connection.execute(text("ALTER TABLE documents ENABLE ROW LEVEL SECURITY"))
-        await connection.execute(text("ALTER TABLE documents FORCE ROW LEVEL SECURITY"))
-        await connection.execute(text("DROP POLICY IF EXISTS tenant_documents ON documents"))
         await connection.execute(
             text(
-                "CREATE POLICY tenant_documents ON documents "
-                "USING (tenant_id = current_setting('app.tenant_id', true)) "
-                "WITH CHECK (tenant_id = current_setting('app.tenant_id', true))"
+                "ALTER TABLE library_chunks ADD COLUMN IF NOT EXISTS tsv tsvector GENERATED ALWAYS AS "
+                "(to_tsvector('spanish', coalesce(section, '') || ' ' || text)) STORED"
             )
         )
+        await connection.execute(
+            text("CREATE INDEX IF NOT EXISTS ix_library_chunks_tsv ON library_chunks USING GIN (tsv)")
+        )
+        for table in ("documents", "library_documents", "library_chunks"):
+            await connection.execute(text(f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY"))
+            await connection.execute(text(f"ALTER TABLE {table} FORCE ROW LEVEL SECURITY"))
+            await connection.execute(text(f"DROP POLICY IF EXISTS tenant_{table} ON {table}"))
+            await connection.execute(
+                text(
+                    f"CREATE POLICY tenant_{table} ON {table} "
+                    "USING (tenant_id = current_setting('app.tenant_id', true)) "
+                    "WITH CHECK (tenant_id = current_setting('app.tenant_id', true))"
+                )
+            )
 
 
 async def _ensure_vector(connection) -> None:  # type: ignore[no-untyped-def]

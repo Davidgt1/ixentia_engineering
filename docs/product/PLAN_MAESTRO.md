@@ -3,7 +3,7 @@
 
 **Documento de especificación para Cursor**  
 **Fecha de referencia:** 3 de diciembre de 2026  
-**Estado:** especificación de producto. El MVP de las fases 0 a 7 está implementado. Encima, en diciembre de 2026, está la capa multiagente: doce departamentos, PEM versionado, orquestador, propuestas de cambio y Workspace IA. Eso se documenta en `docs/phases/FASE_8.md` y `docs/workspace-ia.md`, y no es la «Fase 8 — Piloto» de la sección 15 de este plan: el piloto con datos reales y las integraciones reales siguen pendientes. El estado del código está en `docs/estado-actual.md`. La validación humana está en `docs/agentes-y-validacion.md`. Si esta especificación choca con `SECURITY_GUIDELINES.md`, manda la guía de seguridad.  
+**Estado:** especificación de producto. El MVP de las fases 0 a 7 está implementado. Encima, en diciembre de 2026, está la capa multiagente: doce departamentos, PEM versionado, orquestador, propuestas de cambio y Workspace IA. El Workspace muestra el expediente en `proyecto.md` y un asistente. Un expediente vacío de pública concurrencia se arranca con las premisas de esa familia; las demás familias no tienen lista todavía. Eso se documenta en `docs/workspace-ia.md`, `docs/estado-actual.md` y `knowledge/guides/patrones_proyectos_tipo.md`, y no es la «Fase 8 — Piloto» de la sección 15 de este plan: el piloto con datos reales y las integraciones reales siguen pendientes. El estado del código está en `docs/estado-actual.md`. La validación humana está en `docs/agentes-y-validacion.md`. Si esta especificación choca con `SECURITY_GUIDELINES.md`, manda la guía de seguridad.  
 **Producto:** Ixentia Engineering  
 **Repositorio:** https://github.com/Davidgt1/ixentia_engineering.git  
 **Nombre técnico del proyecto:** `ixentia_engineering`  

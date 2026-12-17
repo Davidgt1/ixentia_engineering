@@ -9,6 +9,10 @@
     {"id": "q6", "question": "diferencial 30 mA protección complementaria contactos directos", "expected_itc": "ITC-BT-24", "expected_section": "3.5"},
     {"id": "q7", "question": "resistencia de las tomas de tierra tensión de contacto 24 V 50 V", "expected_itc": "ITC-BT-18", "expected_section": "9"},
     {"id": "q8", "question": "campo de aplicación locales de pública concurrencia auditorios", "expected_itc": "ITC-BT-28", "expected_section": "1"},
-    {"id": "q9", "question": "electrificación básica circuitos independientes C1 C2 C3 C4 C5", "expected_itc": "ITC-BT-25", "expected_section": "2.3.1"}
+    {"id": "q9", "question": "electrificación básica circuitos independientes C1 C2 C3 C4 C5", "expected_itc": "ITC-BT-25", "expected_section": "2.3.1"},
+    {"id": "q10", "question": "ocupación prevista 1 persona por cada 0,8 m2 de superficie útil", "expected_itc": "ITC-BT-28", "expected_section": "1"},
+    {"id": "q11", "question": "alumbrado de evacuación recorridos 1 lux funcionar como mínimo durante una hora", "expected_itc": "ITC-BT-28", "expected_section": "3.1.1"},
+    {"id": "q12", "question": "caída de tensión podrá compensarse instalación interior derivaciones individuales", "expected_itc": "ITC-BT-19", "expected_section": "2.2.2"},
+    {"id": "q13", "question": "bares cafeterías restaurantes pública concurrencia cualquiera que sea su ocupación", "expected_itc": "ITC-BT-28", "expected_section": "1"}
   ]
 }

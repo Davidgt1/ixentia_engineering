@@ -25,6 +25,7 @@ class Project(Base):
     revision: Mapped[str] = mapped_column(String(20), nullable=False, default="A")
     building_use: Mapped[str] = mapped_column(String(40), nullable=False, default="")
     pem_version: Mapped[int] = mapped_column(nullable=False, default=1)
+    premises_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 

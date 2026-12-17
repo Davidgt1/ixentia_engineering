@@ -32,6 +32,8 @@ class PemSource(Protocol):
 
     async def apply(self, project_id: str, user_token: str, operation: dict) -> dict: ...
 
+    async def record_premises(self, project_id: str, user_token: str, body: dict) -> dict: ...
+
 
 def _client(base_url: str, host: str) -> ServiceClient:
     ca = os.getenv("SSL_CA_CERTS", "").strip()
@@ -93,6 +95,9 @@ class HttpPemSource:
 
     async def apply(self, project_id: str, user_token: str, operation: dict) -> dict:
         return await self._call("POST", f"/api/v1/projects/{project_id}/pem/operations", user_token, json=operation)
+
+    async def record_premises(self, project_id: str, user_token: str, body: dict) -> dict:
+        return await self._call("POST", f"/api/v1/projects/{project_id}/premises", user_token, json=body)
 
 
 _source: PemSource | None = None

@@ -115,6 +115,18 @@ def requirements(ctx: TaskContext) -> SpecialistOutput:
         questions.append("¿En qué comunidad autónoma está la instalación? Cambia la tramitación.")
     if not ctx.pem.get("boards"):
         questions.append("No hay cuadros definidos. ¿Cuál es el cuadro general y su tensión?")
+    if str(project.get("building_use", "")).strip().lower() in calc.OCCUPANCY_USES:
+        findings.append(
+            Finding(
+                code="REQ_OCCUPANCY",
+                severity="warning",
+                message=(
+                    "Comprobar la ocupación con la superficie útil: a razón de 1 persona por cada "
+                    f"{calc.OCCUPANCY_M2_PER_PERSON:g} m², más de {calc.OCCUPANCY_LIMIT} personas lo hace "
+                    "local de pública concurrencia (ITC-BT-28, 1)."
+                ),
+            )
+        )
     for circuit in _circuits(ctx):
         if not circuit.get("power_w"):
             findings.append(
@@ -170,21 +182,23 @@ ITC_BY_USE = {
     ],
     "oficinas": [("ITC-BT-10", "carga locales comerciales y oficinas vatios por metro cuadrado")],
     "comercial": [("ITC-BT-10", "carga locales comerciales y oficinas vatios por metro cuadrado")],
-    "publica_concurrencia": [("ITC-BT-28", "campo de aplicación locales de pública concurrencia")],
-    "sociocultural": [("ITC-BT-28", "campo de aplicación locales de pública concurrencia auditorios")],
 }
+ITC_PUBLIC = [
+    ("ITC-BT-28", "campo de aplicación locales de pública concurrencia bares restaurantes"),
+    ("ITC-BT-28", "alumbrado de evacuación una hora iluminancia lux"),
+]
 KIND_LABELS = {"obligation": "obligación", "recommendation": "recomendación", "informative": "informativo"}
 ITC_ALWAYS = [
     ("ITC-BT-19", "caída de tensión máxima instalaciones interiores"),
     ("ITC-BT-24", "diferencial 30 mA protección complementaria"),
-    ("ITC-BT-18", "resistencia de las tomas de tierra tensión de contacto"),
-    ("ITC-BT-15", "derivación individual caída de tensión"),
+    ("ITC-BT-18", "resistencia de las tomas de tierra valor tal que tensión de contacto superior a 24 V 50 V"),
+    ("ITC-BT-15", "caída de tensión máxima admisible derivación individual contadores totalmente concentrados"),
 ]
 
 
 def regulations(ctx: TaskContext) -> SpecialistOutput:
     use = _building_use(ctx).strip().lower()
-    targets = ITC_ALWAYS + ITC_BY_USE.get(use, [])
+    targets = ITC_ALWAYS + ITC_BY_USE.get(use, []) + (ITC_PUBLIC if use in calc.PUBLIC_USES else [])
     citations: list[CitationOut] = []
     for itc, query in targets:
         citations += _cite(ctx, query, itc)

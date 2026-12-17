@@ -31,7 +31,24 @@ IZ_REFERENCE = {
 THREE_LOADED_FACTOR = 0.9
 LIGHTING_WORDS = ("alumbrado", "iluminacion", "iluminación", "luminaria", "emergencia")
 DWELLING_USES = {"vivienda", "viviendas", "residencial"}
-PUBLIC_USES = {"publica_concurrencia", "pública concurrencia", "publica concurrencia", "sociocultural", "auditorio"}
+PUBLIC_USES = {
+    "publica_concurrencia",
+    "pública concurrencia",
+    "publica concurrencia",
+    "sociocultural",
+    "auditorio",
+    "restauracion",
+    "restauración",
+    "restaurante",
+    "bar",
+    "cafeteria",
+    "cafetería",
+    "hosteleria",
+    "hostelería",
+}
+OCCUPANCY_USES = {"comercial", "comercio", "comercio_sanitario", "oficinas", "sanitario"}
+OCCUPANCY_M2_PER_PERSON = 0.8
+OCCUPANCY_LIMIT = 50
 
 
 @dataclass(frozen=True)
@@ -136,7 +153,7 @@ def total_power_w(pem: dict) -> int:
 def needs_project(building_use: str, total_w: int) -> tuple[bool, str]:
     use = building_use.strip().lower()
     if use in PUBLIC_USES:
-        return True, "Local de pública concurrencia: necesita proyecto siempre (ITC-BT-04, 3.1)."
+        return True, "Local de pública concurrencia: necesita proyecto siempre (ITC-BT-04, 3.1; ITC-BT-28, 1)."
     if use == "unifamiliar":
         return total_w > 50_000, "Vivienda unifamiliar: proyecto si P > 50 kW (ITC-BT-04, 3.1)."
     return total_w > 100_000, "Proyecto si P > 100 kW por caja general de protección (ITC-BT-04, 3.1)."

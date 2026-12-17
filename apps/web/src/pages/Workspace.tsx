@@ -1,122 +1,135 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { Bot, ChevronRight, CircleStop, FolderTree, Send, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
-import {
-  ArtifactList,
-  ArtifactViewer,
-  CitationList,
-  NormativaSearch,
-  ProposalReview,
-  TASK_VIEW,
-} from "../components/EngineeringPanels";
-import { Badge } from "../components/ui/badge";
-import { Button } from "../components/ui/button";
+﻿import { FileText } from "lucide-react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { AcceptWork } from "../components/AcceptWork";
+import { AssistantPanel } from "../components/AssistantPanel";
+import { Markdown } from "../components/Markdown";
 import { Card } from "../components/ui/card";
-import { Progress } from "../components/ui/progress";
-import { api, type AgentTask, type Finding, type Orchestration } from "../lib/api";
-import { agentName } from "../lib/format";
-import { useOrchestration, useOrchestrations, usePem, useProjects, useProposals, useRuns } from "../lib/queries";
+import { DEPARTMENTS } from "../lib/departments";
+import { projectDocument } from "../lib/projectDocument";
+import { useArtifacts, useOrchestrations, usePem, useProjects, useProposals, useValidations } from "../lib/queries";
 import { cn } from "../lib/utils";
 import { ProjectSelect } from "./Department";
 
-type Tab = "tasks" | "changes" | "artifact" | "normativa";
+const ASSISTANT_WIDTH_KEY = "ixentia.assistant-width";
+const ASSISTANT_MIN = 320;
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: "tasks", label: "Tareas" },
-  { id: "changes", label: "Cambios" },
-  { id: "artifact", label: "Artefacto" },
-  { id: "normativa", label: "Normativa" },
-];
-
-const QUICK = [
-  "Prepara el expediente completo",
-  "Revisa el cálculo de secciones y caídas de tensión",
-  "Genera el presupuesto y la exportación a Menfis",
-  "Dibuja el unifilar",
-];
-
-const SEVERITY_TONE: Record<Finding["severity"], "slate" | "amber" | "red" | "blue"> = {
-  info: "slate",
-  warning: "amber",
-  error: "red",
-  blocking: "red",
-};
-
-const RUNNING = new Set(["queued", "running"]);
+function readAssistantWidth(): number {
+  const saved = Number(sessionStorage.getItem(ASSISTANT_WIDTH_KEY));
+  return Number.isFinite(saved) && saved >= ASSISTANT_MIN ? saved : 480;
+}
 
 export function WorkspacePage({ projectId, onProject }: { projectId: string; onProject: (id: string) => void }) {
   const projects = useProjects();
+  const pem = usePem(projectId, 3000);
   const orchestrations = useOrchestrations(projectId);
+  const splitRef = useRef<HTMLDivElement>(null);
   const [selected, setSelected] = useState("");
-  const [tab, setTab] = useState<Tab>("tasks");
-  const [artifact, setArtifact] = useState("");
+  const [assistantWidth, setAssistantWidth] = useState(readAssistantWidth);
+  const [desktop, setDesktop] = useState(false);
   const current = selected || orchestrations.data?.[0]?.id || "";
 
   useEffect(() => {
+    const media = window.matchMedia("(min-width: 1280px)");
+    const apply = () => setDesktop(media.matches);
+    apply();
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, []);
+
+  const limitWidth = (value: number) => {
+    const total = splitRef.current?.getBoundingClientRect().width ?? 1200;
+    return Math.round(Math.min(Math.max(value, ASSISTANT_MIN), Math.max(ASSISTANT_MIN, total - 360)));
+  };
+
+  const storeWidth = (value: number) => {
+    const next = limitWidth(value);
+    sessionStorage.setItem(ASSISTANT_WIDTH_KEY, String(next));
+    return next;
+  };
+
+  const resizeAssistant = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    handle.setPointerCapture(event.pointerId);
+    document.documentElement.dataset.resizing = "1";
+    document.documentElement.classList.add("is-col-resize");
+    const originX = event.clientX;
+    const origin = assistantWidth;
+    const move = (ev: PointerEvent) => setAssistantWidth(limitWidth(origin - (ev.clientX - originX)));
+    const stop = () => {
+      delete document.documentElement.dataset.resizing;
+      document.documentElement.classList.remove("is-col-resize");
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", stop);
+      handle.removeEventListener("pointercancel", stop);
+      setAssistantWidth((currentWidth) => storeWidth(currentWidth));
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", stop);
+    handle.addEventListener("pointercancel", stop);
+  };
+
+  useEffect(() => {
     setSelected("");
-    setArtifact("");
   }, [projectId]);
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <section className="flex min-h-0 w-full flex-1 flex-col">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="eyebrow">Workspace de ingeniería</p>
-          <h1 className="mt-1 text-3xl font-semibold text-white">Workspace IA</h1>
-          <p className="mt-1 max-w-2xl text-sm text-mist">
-            Pide trabajo al orquestador, revisa lo que cada agente propone y acepta solo lo que des por bueno.
-          </p>
+          <h1 className="text-xl font-semibold text-white">Workspace IA</h1>
         </div>
         <ProjectSelect projects={projects.data ?? []} value={projectId} onChange={onProject} />
       </div>
       {projectId ? (
-        <div className="grid gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
-          <Explorer
-            projectId={projectId}
-            artifact={artifact}
-            onArtifact={(id) => {
-              setArtifact(id);
-              setTab("artifact");
-            }}
-          />
-          <Card className="min-w-0">
-            <div className="flex gap-1 border-b border-edge px-3 pt-3">
-              {TABS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setTab(item.id)}
-                  className={cn(
-                    "rounded-t-lg px-4 py-2 text-sm",
-                    tab === item.id ? "bg-deep text-white shadow-[inset_0_-2px_0_#00A8FF]" : "text-mist hover:text-white",
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            {tab === "tasks" ? <TaskBoard orchestrationId={current} /> : null}
-            {tab === "changes" ? (
-              <div className="p-4">
-                <ProposalReview projectId={projectId} />
-              </div>
-            ) : null}
-            {tab === "artifact" ? <ArtifactViewer id={artifact} /> : null}
-            {tab === "normativa" ? (
-              <div className="p-4">
-                <NormativaSearch />
-              </div>
-            ) : null}
+        <div ref={splitRef} className={cn("flex min-h-0 w-full flex-1 items-stretch", desktop ? "flex-row" : "flex-col gap-3")}>
+          <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            <ProjectFile projectId={projectId} />
           </Card>
-          <AiPanel
-            projectId={projectId}
-            orchestrations={orchestrations.data ?? []}
-            current={current}
-            onSelect={(id) => {
-              setSelected(id);
-              setTab("tasks");
-            }}
-          />
+          {desktop ? (
+            <div
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label="Ajustar anchura del asistente"
+              aria-valuemin={ASSISTANT_MIN}
+              aria-valuenow={assistantWidth}
+              className="sash group relative z-20 w-1 shrink-0"
+              onPointerEnter={() => document.documentElement.classList.add("is-col-resize")}
+              onPointerLeave={() => {
+                if (!document.documentElement.dataset.resizing) {
+                  document.documentElement.classList.remove("is-col-resize");
+                }
+              }}
+              onPointerDown={resizeAssistant}
+              onKeyDown={(event) => {
+                const step = event.shiftKey ? 80 : 24;
+                if (event.key === "ArrowLeft") {
+                  event.preventDefault();
+                  setAssistantWidth((currentWidth) => storeWidth(currentWidth + step));
+                }
+                if (event.key === "ArrowRight") {
+                  event.preventDefault();
+                  setAssistantWidth((currentWidth) => storeWidth(currentWidth - step));
+                }
+              }}
+            >
+              <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-edge transition-all group-hover:w-0.5 group-hover:bg-electric group-focus-visible:w-0.5 group-focus-visible:bg-electric" />
+            </div>
+          ) : null}
+          <div className={cn("flex min-h-0 shrink-0 flex-col self-stretch", desktop ? "" : "min-h-[28rem]")} style={desktop ? { width: assistantWidth } : undefined}>
+            <AssistantPanel
+              projectId={projectId}
+              scope="workspace"
+              intake={pem.data ? pem.data.circuits.length === 0 || (pem.data.premises?.pending.length ?? 0) > 0 : false}
+              pending={pem.data?.premises?.pending ?? []}
+              ready={Boolean(pem.data)}
+              orchestrations={orchestrations.data ?? []}
+              current={current}
+              onSelect={setSelected}
+            />
+          </div>
         </div>
       ) : (
         <Card className="p-6 text-sm text-mist">No hay proyectos todavía.</Card>
@@ -125,332 +138,55 @@ export function WorkspacePage({ projectId, onProject }: { projectId: string; onP
   );
 }
 
-function Explorer({
-  projectId,
-  artifact,
-  onArtifact,
-}: {
-  projectId: string;
-  artifact: string;
-  onArtifact: (id: string) => void;
-}) {
-  const pem = usePem(projectId);
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  const data = pem.data;
-  return (
-    <Card className="p-4">
-      <p className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-mist">
-        <FolderTree className="h-3.5 w-3.5" /> Explorador
-      </p>
-      {data ? (
-        <>
-          <div className="mt-3 rounded-lg border border-edge bg-deep px-3 py-2">
-            <p className="font-mono text-xs text-electric">{data.project.code}</p>
-            <p className="text-sm text-white">{data.project.name}</p>
-            <p className="mt-1 text-[11px] text-mist">
-              PEM v{data.project.pem_version ?? 1} · {data.project.building_use || "uso sin definir"}
-            </p>
-          </div>
-          <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-mist">Modelo (PEM)</p>
-          <ul className="mt-1 space-y-0.5">
-            {data.boards.map((board) => {
-              const circuits = data.circuits.filter((item) => item.board_id === board.id);
-              const expanded = open[board.id] ?? true;
-              return (
-                <li key={board.id}>
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-xs text-slate-200 hover:bg-panel"
-                    onClick={() => setOpen((state) => ({ ...state, [board.id]: !expanded }))}
-                  >
-                    <ChevronRight className={cn("h-3.5 w-3.5 text-mist transition-transform", expanded && "rotate-90")} />
-                    <span className="font-mono text-electric">{board.tag}</span>
-                    <span className="truncate">{board.name}</span>
-                  </button>
-                  {expanded ? (
-                    <ul className="ml-5 border-l border-edge pl-2">
-                      {circuits.map((item) => (
-                        <li key={item.id} className="flex items-center justify-between gap-2 py-0.5 text-[11px]">
-                          <span className="truncate text-slate-300">
-                            <span className="mr-1 font-mono text-ai">{item.tag}</span>
-                            {item.description}
-                          </span>
-                          <span className="whitespace-nowrap font-mono text-mist">
-                            {item.section_mm2 ? `${item.section_mm2}` : "?"}mm² · {item.protection_a ?? "?"}A
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      ) : (
-        <p className="mt-3 text-xs text-mist">{pem.isError ? "No se puede leer el PEM." : "Cargando…"}</p>
-      )}
-      <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.14em] text-mist">Artefactos</p>
-      <div className="mt-1">
-        <ArtifactList projectId={projectId} selected={artifact} onSelect={onArtifact} />
-      </div>
-    </Card>
+function ProjectFile({ projectId }: { projectId: string }) {
+  const pem = usePem(projectId, 3000);
+  const proposals = useProposals(projectId, 3000);
+  const artifacts = useArtifacts(projectId, 3000);
+  const validations = useValidations();
+  const openAgents = DEPARTMENTS.map((item) => item.id).filter(
+    (id) =>
+      (proposals.data ?? []).some((item) => item.status === "proposed" && item.agent_id === id) ||
+      (validations.data ?? []).some((item) => item.project_id === projectId && item.agent_id === id && item.status === "pending"),
   );
-}
-
-function TaskBoard({ orchestrationId }: { orchestrationId: string }) {
-  const orchestration = useOrchestration(orchestrationId);
-  const runs = useRuns();
-  const client = useQueryClient();
-  const [focus, setFocus] = useState("");
-  const data = orchestration.data;
+  const text = pem.data ? projectDocument(pem.data, proposals.data ?? [], artifacts.data ?? []) : "";
+  const previous = useRef('');
+  const [fresh, setFresh] = useState(false);
 
   useEffect(() => {
-    if (data && !RUNNING.has(data.status)) {
-      ["runs", "validations", "artifacts", "proposals", "tasks"].forEach((key) =>
-        client.invalidateQueries({ queryKey: [key] }),
-      );
+    if (!text || text === previous.current) {
+      return;
     }
-  }, [data?.status, client, data]);
+    const first = previous.current === '';
+    previous.current = text;
+    if (first) {
+      return;
+    }
+    setFresh(true);
+    const timer = window.setTimeout(() => setFresh(false), 1600);
+    return () => window.clearTimeout(timer);
+  }, [text]);
 
-  if (!orchestrationId) {
-    return <p className="p-5 text-sm text-mist">Todavía no hay orquestaciones. Escribe una instrucción en el panel IA.</p>;
-  }
-  if (!data) {
-    return <p className="p-5 text-sm text-mist">Cargando…</p>;
-  }
-  const done = data.tasks.filter((item) => !RUNNING.has(item.status)).length;
-  const task = data.tasks.find((item) => item.id === focus);
-  const run = task?.run_id ? (runs.data ?? []).find((item) => item.id === task.run_id) : undefined;
   return (
-    <div className="p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-white">«{data.instruction}»</p>
-          <p className="text-[11px] text-mist">
-            Intención {data.intent} · PEM v{data.pem_version} · {data.tasks.length} tareas
-          </p>
-        </div>
-        <Badge tone={TASK_VIEW[data.status]?.tone ?? "slate"} pulse={RUNNING.has(data.status)}>
-          {TASK_VIEW[data.status]?.text ?? data.status}
-        </Badge>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-edge px-4 py-2">
+        <p className="flex items-center gap-2 font-mono text-xs text-electric">
+          <FileText className="h-3.5 w-3.5" /> proyecto.md
+        </p>
+        <p className="text-[11px] text-mist">
+          {pem.data ? `PEM v${pem.data.project.pem_version ?? 1}` : "Cargando"}
+          {fresh ? <span className="ml-2 text-ok">actualizado</span> : null}
+        </p>
       </div>
-      <Progress className="mt-3" value={(done / Math.max(data.tasks.length, 1)) * 100} tone="green" />
-      <div className="mt-4 grid gap-2 md:grid-cols-2 2xl:grid-cols-3">
-        {data.tasks.map((item) => (
-          <TaskCard key={item.id} task={item} active={item.id === focus} onClick={() => setFocus(item.id === focus ? "" : item.id)} />
-        ))}
-      </div>
-      {task ? (
-        <div className="mt-4 rounded-lg border border-edge bg-deep p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="flex items-center gap-2 text-sm font-semibold text-white">
-              <Bot className="h-4 w-4 text-ai" /> {agentName(task.agent_id)}
-            </p>
-            <p className="text-[11px] text-mist">
-              Intentos {task.attempts}/{task.max_attempts} · límite {task.timeout_s} s
-            </p>
-          </div>
-          <p className="mt-1 text-[11px] text-mist">Criterio de aceptación: {task.acceptance_criteria.join(" ")}</p>
-          {task.error ? <p className="mt-2 text-sm text-fault">{task.error}</p> : null}
-          {run ? (
-            <div className="mt-3 space-y-3">
-              <p className="text-sm text-slate-200">{run.output.summary}</p>
-              {(run.output.blocking_issues ?? []).length > 0 ? (
-                <ul className="space-y-1">
-                  {(run.output.blocking_issues ?? []).map((line) => (
-                    <li key={line} className="text-xs text-fault">
-                      Bloqueo: {line}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <ul className="space-y-1">
-                {run.output.findings.slice(0, 20).map((item, index) =>
-                  typeof item === "string" ? (
-                    <li key={index} className="text-xs text-slate-300">
-                      · {item}
-                    </li>
-                  ) : (
-                    <li key={index} className="flex items-start gap-2 text-xs text-slate-300">
-                      <Badge tone={SEVERITY_TONE[item.severity]}>{item.severity}</Badge>
-                      <span>{item.message}</span>
-                    </li>
-                  ),
-                )}
-              </ul>
-              {(run.output.open_questions ?? []).map((line) => (
-                <p key={line} className="text-xs text-risk">
-                  Pregunta: {line}
-                </p>
-              ))}
-              {(run.output.citations ?? []).length > 0 ? <CitationList citations={(run.output.citations ?? []).slice(0, 4)} /> : null}
-              {(run.output.warnings ?? []).map((line) => (
-                <p key={line} className="text-[11px] text-mist">
-                  Aviso: {line}
-                </p>
-              ))}
-            </div>
-          ) : null}
-        </div>
+      {openAgents.length > 0 ? (
+        <AcceptWork projectId={projectId} part="workspace" agents={openAgents} proposals={proposals.data ?? []} multiple />
+      ) : null}
+      {pem.isError ? (
+        <p className="p-4 text-sm text-mist">No se puede leer el proyecto.</p>
       ) : (
-        <p className="mt-4 text-xs text-mist">Pulsa una tarea para abrir la ventana del agente.</p>
+        <div className="min-h-0 flex-1 overflow-auto bg-deep px-8 py-6">
+          {text ? <Markdown document source={text} /> : <p className="text-sm text-mist">Cargando…</p>}
+        </div>
       )}
     </div>
-  );
-}
-
-function TaskCard({ task, active, onClick }: { task: AgentTask; active: boolean; onClick: () => void }) {
-  const view = TASK_VIEW[task.status] ?? { text: task.status, tone: "slate" as const };
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "rounded-lg border bg-deep p-3 text-left transition-colors",
-        active ? "border-electric shadow-glow" : "border-edge hover:border-electric/60",
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-white">{agentName(task.agent_id)}</p>
-        <Badge tone={view.tone} pulse={task.status === "running"}>
-          {view.text}
-        </Badge>
-      </div>
-      <p className="mt-1.5 line-clamp-2 text-xs text-mist">{task.summary ?? task.error ?? "Esperando a sus dependencias."}</p>
-    </button>
-  );
-}
-
-function AiPanel({
-  projectId,
-  orchestrations,
-  current,
-  onSelect,
-}: {
-  projectId: string;
-  orchestrations: Orchestration[];
-  current: string;
-  onSelect: (id: string) => void;
-}) {
-  const client = useQueryClient();
-  const proposals = useProposals(projectId);
-  const [instruction, setInstruction] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const open = (proposals.data ?? []).filter((item) => item.status === "proposed").length;
-
-  const send = async (text: string) => {
-    setBusy(true);
-    setError("");
-    try {
-      const created = await api<Orchestration>("/api/v1/agents/orchestrations", {
-        method: "POST",
-        body: JSON.stringify({ project_id: projectId, instruction: text }),
-      });
-      setInstruction("");
-      await client.invalidateQueries({ queryKey: ["orchestrations", projectId] });
-      onSelect(created.id);
-    } catch {
-      setError("El orquestador no ha aceptado la petición. Puede haber demasiadas en curso o falta de permisos.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const cancel = async (id: string) => {
-    try {
-      await api(`/api/v1/agents/orchestrations/${id}/cancel`, { method: "POST" });
-    } finally {
-      await client.invalidateQueries({ queryKey: ["orchestrations", projectId] });
-      await client.invalidateQueries({ queryKey: ["orchestration", id] });
-    }
-  };
-
-  return (
-    <Card className="flex flex-col p-4">
-      <div className="flex items-center gap-3">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-raised shadow-glow">
-          <Sparkles className="h-4 w-4 text-ai" />
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-white">Orquestador</p>
-          <p className="text-[11px] text-mist">12 agentes · deterministas · {open} propuestas abiertas</p>
-        </div>
-      </div>
-      <div className="mt-4 max-h-[460px] flex-1 space-y-3 overflow-y-auto pr-1">
-        {[...orchestrations].reverse().map((item) => {
-          const view = TASK_VIEW[item.status] ?? { text: item.status, tone: "slate" as const };
-          return (
-            <div key={item.id} className="space-y-1.5">
-              <p className="ml-8 rounded-lg rounded-tr-sm bg-electric/15 px-3 py-2 text-sm text-white">{item.instruction}</p>
-              <button
-                type="button"
-                onClick={() => onSelect(item.id)}
-                className={cn(
-                  "mr-8 block w-[calc(100%-2rem)] rounded-lg rounded-tl-sm border px-3 py-2 text-left text-xs",
-                  item.id === current ? "border-electric bg-deep" : "border-edge bg-deep hover:border-electric/60",
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-slate-200">
-                    Plan: {item.plan.length} agentes ({item.intent})
-                  </span>
-                  <Badge tone={view.tone} pulse={RUNNING.has(item.status)}>
-                    {view.text}
-                  </Badge>
-                </span>
-                <span className="mt-1 block text-mist">{item.plan.map(agentName).join(" → ")}</span>
-              </button>
-              {RUNNING.has(item.status) ? (
-                <button type="button" className="ml-1 flex items-center gap-1 text-[11px] text-fault hover:underline" onClick={() => cancel(item.id)}>
-                  <CircleStop className="h-3 w-3" /> Cancelar
-                </button>
-              ) : null}
-            </div>
-          );
-        })}
-        {orchestrations.length === 0 ? (
-          <p className="text-sm text-mist">Escribe qué necesitas. El orquestador decide qué agentes intervienen y en qué orden.</p>
-        ) : null}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {QUICK.map((text) => (
-          <button
-            key={text}
-            type="button"
-            disabled={busy}
-            onClick={() => send(text)}
-            className="rounded-full border border-edge px-2.5 py-1 text-[11px] text-slate-300 hover:border-electric hover:text-white disabled:opacity-50"
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-      <form
-        className="mt-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (instruction.trim().length >= 3) {
-            void send(instruction.trim());
-          }
-        }}
-      >
-        <textarea
-          className="field h-20 resize-none text-sm"
-          maxLength={2000}
-          placeholder="Ej.: revisa las caídas de tensión del cuadro general"
-          value={instruction}
-          onChange={(event) => setInstruction(event.target.value)}
-        />
-        <Button className="mt-2 w-full" type="submit" disabled={busy || instruction.trim().length < 3}>
-          <Send className="h-4 w-4" /> Enviar al orquestador
-        </Button>
-      </form>
-      {error ? <p className="mt-2 text-sm text-fault">{error}</p> : null}
-      <p className="mt-3 text-[11px] leading-4 text-mist">
-        Caneco, ZWCAD y Menfis no están conectados: sus ficheros son mock y van marcados como tal.
-      </p>
-    </Card>
   );
 }

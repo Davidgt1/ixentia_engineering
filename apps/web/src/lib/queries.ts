@@ -9,6 +9,7 @@ import {
   type BudgetItem,
   type Change,
   type Circuit,
+  type CodexModel,
   type Citation,
   type Connector,
   type Deliverable,
@@ -21,6 +22,7 @@ import {
   type Proposal,
   type Requirement,
   type Validation,
+  type Workspace,
 } from "./api";
 
 export const useProjects = () =>
@@ -45,6 +47,9 @@ export const useValidations = () =>
   useQuery({ queryKey: ["validations"], queryFn: () => api<Validation[]>("/api/v1/agents/validations") });
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/auth/me") });
+
+export const useWorkspaces = () =>
+  useQuery({ queryKey: ["workspaces"], queryFn: () => api<Workspace[]>("/api/v1/auth/workspaces") });
 
 export const useSkills = () =>
   useQuery({ queryKey: ["skills"], queryFn: () => api<{ skills: string[] }>("/api/v1/skills") });
@@ -105,17 +110,19 @@ export const useOrchestration = (id: string) =>
 export const useTasks = () =>
   useQuery({ queryKey: ["tasks"], queryFn: () => api<AgentTask[]>("/api/v1/agents/tasks"), refetchInterval: 5000 });
 
-export const useProposals = (projectId?: string) =>
+export const useProposals = (projectId?: string, refetchInterval?: number) =>
   useQuery({
     queryKey: ["proposals", projectId ?? "all"],
     queryFn: () => api<Proposal[]>(`/api/v1/agents/proposals${projectId ? `?project_id=${projectId}` : ""}`),
+    refetchInterval,
   });
 
-export const useArtifacts = (projectId: string) =>
+export const useArtifacts = (projectId: string, refetchInterval?: number) =>
   useQuery({
     queryKey: ["artifacts", projectId],
     queryFn: () => api<Artifact[]>(`/api/v1/agents/artifacts?project_id=${projectId}`),
     enabled: Boolean(projectId),
+    refetchInterval,
   });
 
 export const useArtifact = (id: string) =>
@@ -125,11 +132,19 @@ export const useArtifact = (id: string) =>
     enabled: Boolean(id),
   });
 
-export const usePem = (projectId: string) =>
+export const usePem = (projectId: string, refetchInterval?: number) =>
   useQuery({
     queryKey: ["pem", projectId],
     queryFn: () => api<Pem>(`/api/v1/projects/${projectId}/pem`),
     enabled: Boolean(projectId),
+    refetchInterval,
+  });
+
+export const useCodexModels = () =>
+  useQuery({
+    queryKey: ["codex-models"],
+    queryFn: () => api<CodexModel[]>("/api/v1/agents/models"),
+    refetchInterval: 60_000,
   });
 
 export const useConnectors = () =>

@@ -1,9 +1,16 @@
-"""Genera la base de conocimiento local a partir de los PDF de `documentacion_pdf/`.
+"""Genera la base de conocimiento local.
+
+Entradas (ignoradas por Git):
+
+- `REGLAMENTOS/reglamento.pdf`: REBT e ITC, Código electrónico del BOE. Si no está, se usa la copia
+  de `documentacion_pdf/`.
+- `PROYECTOS/*.pdf`: proyectos tipo de referencia. Son los únicos casos: las fichas anteriores se borran.
 
 Salida en `knowledge/generated/` (ignorado por Git):
 
 - `rebt_index.json`: fragmentos del REBT por artículo, ITC y apartado, con página impresa.
-- `cases/<id>.json`: fichas anonimizadas de proyectos tipo, sin nombres ni direcciones.
+- `cases/<id>.json`: fichas anonimizadas. Solo guardan datos técnicos y los apartados que se repiten
+  en al menos dos proyectos, para no arrastrar nombres, direcciones ni firmas.
 
 El REBT de entrada es la edición consolidada del BOE (CC BY-NC-ND 4.0). El índice copia el texto
 sin modificarlo y conserva la referencia; no se redistribuye en el repositorio.
@@ -15,12 +22,17 @@ import hashlib
 import json
 import re
 import sys
+import unicodedata
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_DIR = ROOT / "documentacion_pdf"
+REBT_CANDIDATES = (
+    ROOT / "REGLAMENTOS" / "reglamento.pdf",
+    ROOT / "documentacion_pdf" / "326_Reglamento_electrotecnico_para_baja_tension_e_ITC.pdf",
+)
+CASES_DIR = ROOT / "PROYECTOS"
 OUT_DIR = ROOT / "knowledge" / "generated"
-REBT_FILE = "326_Reglamento_electrotecnico_para_baja_tension_e_ITC.pdf"
 MAX_CHUNK = 2200
 FIRST_BODY_PAGE = 10
 
@@ -29,21 +41,37 @@ ARTICLE_HEADING = re.compile(r"^Artículo (\d{1,2})\.\s*(.{0,120})$")
 SECTION_HEADING = re.compile(r"^(\d{1,2}(?:\.\d{1,2}){0,3})\.?\s+([A-ZÁÉÍÓÚÑ][^\n]{2,110})$")
 PRINTED_PAGE = re.compile(r"^[–-]\s*(\d{1,4})\s*[–-]$")
 NOISE = re.compile(
-    r"^(REGLAMENTO ELECTROTÉCNICO PARA BAJA TENSIÓN E ITC|CÓDIGO .*|§ \d+\s.*|BOLETÍN OFICIAL DEL ESTADO)$"
+    r"^(REGLAMENTO ELECTROTÉCNICO PARA BAJA TENSIÓN E ITC|CÓDIGO .*|§ \d+\s.*|BOLETÍN OFICIAL DEL ESTADO"
+    r"|PLC MADRID)$"
 )
 
-CASE_HINTS = {
-    "proyecto baja tension.pdf": ("residencial", "Edificio de 24 viviendas", "TFM académico"),
-    "proyecto baja tension 2.pdf": (
-        "publica_concurrencia",
-        "Ampliación de local de pública concurrencia",
-        "TFM académico",
-    ),
-    "PROYECTO-BAJA-TENSION-AUDITORIO.pdf": (
-        "publica_concurrencia",
-        "Edificio sociocultural con auditorio",
-        "Proyecto profesional firmado",
-    ),
+USE_PATTERNS = (
+    ("restauracion", "Local de restauración", r"destinad[oa] a (bar|restaurante|cafeter[ií]a)|restaurante"),
+    ("comercio_sanitario", "Local comercial sanitario", r"centro auditivo|cl[ií]nica|consulta"),
+    ("comercio", "Local comercial", r"[oó]ptica|local comercial|tienda"),
+)
+CRITERIA = {
+    "caida_total_4pct_alumbrado_6pct_fuerza": r"inferior a 4 ?% para l[ií]neas de alumbrado y 6 ?%",
+    "compensacion_caida_di_interior": r"podr[aá] compensarse",
+    "alumbrado_3pct_fuerza_5pct": r"alumbrado menor al 3 ?% y al 5 ?% para fuerza",
+    "sobrecarga_iuso_in_iz": r"Iuso\s*<=\s*In\s*<=\s*Iz",
+    "sobrecarga_i2_145_iz": r"1[.,]45\s*x?\s*Iz",
+    "cortocircuito_icu_icc": r"Icu\s*>=\s*Icc",
+    "cortocircuito_icc_min": r"Icc m[ií]n",
+    "diferencial_30ma": r"30 ?mA",
+    "emergencia_una_hora": r"m[ií]nimo de una hora",
+    "aforo_cte_db_si": r"CTE.{0,40}Seguridad (ante|en caso de) Incendios|DB-SI",
+    "eficiencia_energetica_veei": r"VALOR DE EFICIENCIA ENERG[EÉ]TICA",
+    "estudio_luminico": r"c[aá]lculos? lum[ií]nicos?|estudio lum[ií]nico",
+}
+DOCUMENTS = {
+    "memoria": r"\bMEMORIA\b",
+    "calculos_justificativos": r"C[AÁ]LCULOS JUSTIFICATIVOS",
+    "estudio_seguridad_salud": r"ESTUDIO (B[AÁ]SICO )?DE SEGURIDAD Y SALUD",
+    "pliego_condiciones": r"PLIEGO DE CONDICIONES",
+    "presupuesto": r"RESUMEN DE PRESUPUESTO|ANEJO [IVX]+: PRESUPUESTO",
+    "planos": r"\bPLANOS\b",
+    "esquema_unifilar": r"UNIFILAR",
 }
 
 
@@ -83,7 +111,7 @@ def build_rebt(path: Path) -> dict:
                     "id": f"rebt-{len(chunks) + 1:05d}",
                     "itc": itc,
                     "itc_title": title,
-                    "section": section,
+                    "section": section or ("Inicio de la ITC" if itc != "REBT" else ""),
                     "page_start": page_start,
                     "page_end": page_end,
                     "text": text,
@@ -155,63 +183,113 @@ def _first_match(pattern: str, text: str) -> str | None:
     return match.group(1).replace(",", ".") if match else None
 
 
+def _normalize(title: str) -> str:
+    text = re.sub(r"^[\d.\s]+", "", title)
+    text = unicodedata.normalize("NFKC", " ".join(text.split())).strip(" .:-_")
+    return text.upper()
+
+
+def _typology(head: str) -> tuple[str, str]:
+    for key, label, pattern in USE_PATTERNS:
+        if re.search(pattern, head, re.I):
+            return key, label
+    return "sin_clasificar", "Proyecto de baja tensión"
+
+
+def _toc_titles(doc) -> list[str]:  # type: ignore[no-untyped-def]
+    titles: list[str] = []
+    for page in doc.pages(0, min(8, doc.page_count)):
+        for line in page.get_text().splitlines():
+            match = re.match(r"^\s*[\d.]*\s*([A-ZÁÉÍÓÚÑ][^_]{2,89}?)\s*_{4,}", line)
+            key = _normalize(match.group(1)) if match else ""
+            if key and key not in titles:
+                titles.append(key)
+    if titles:
+        return titles
+    for level, title, _page in doc.get_toc():
+        key = _normalize(title)
+        if level > 1 and 3 <= len(key) <= 90 and key not in titles:
+            titles.append(key)
+    return titles
+
+
+def _page_of(pages: list[str], pattern: str) -> int | None:
+    for number, text in enumerate(pages, start=1):
+        if re.search(pattern, " ".join(text.split()), re.I):
+            return number
+    return None
+
+
 def build_case(path: Path) -> dict:
     doc = _open(path)
     pages = [doc[index].get_text() for index in range(doc.page_count)]
     full = "\n".join(pages)
-    typology, label, quality = CASE_HINTS.get(path.name, ("sin_clasificar", "Proyecto BT", "Sin revisar"))
-    itc_counts: dict[str, int] = {}
-    for match in re.finditer(r"ITC[- ]?BT[- ]?(\d{2})", full):
-        key = f"ITC-BT-{match.group(1)}"
-        itc_counts[key] = itc_counts.get(key, 0) + 1
-    headings: list[str] = []
-    for line in full.splitlines():
-        text = line.strip()
-        match = re.match(r"^(\d{1,2}(?:\.\d{1,2})?)\.?\s+([A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ ,()/-]{3,80})$", text)
-        if match and text not in headings and len(headings) < 60 and not re.search(r"\d{3,}", text):
-            headings.append(text)
-    voltage_drop: list[dict] = []
-    for index, page in enumerate(pages, start=1):
-        for sentence in re.findall(r"[^.\n]{0,160}ca[ií]da de tensi[oó]n[^.\n]{0,160}", page, re.I):
-            if re.search(r"\d", sentence) and len(voltage_drop) < 12:
-                voltage_drop.append({"page": index, "text": " ".join(sentence.split())})
+    typology, label = _typology(" ".join(pages[:3]))
+    itc_counts = Counter(
+        f"ITC-BT-{int(match):02d}"
+        for match in re.findall(r"ITC[\s\-–]*BT[\s\-–]*(\d{1,2})", full)
+        if 1 <= int(match) <= 52
+    )
+    caneco = re.search(r"Caneco BT\s*([\d.]+)", full)
+    earthing = re.search(r"Reg\.de N\s*(TT|TN-S|TN-C-S|TN-C|IT)\b", full)
+    occupancy = _first_match(r"TOTAL OCUPACI[OÓ]N\s*(\d{1,4})\s*PERSONAS", full)
+    image_only = sum(1 for page in doc if len(page.get_text().strip()) <= 80 and page.get_images())
     return {
-        "case_id": hashlib.sha256(path.name.encode()).hexdigest()[:12],
+        "case_id": _sha256(path)[:12],
         "typology": typology,
         "label": label,
-        "quality": quality,
+        "quality": "Proyecto profesional de referencia; no revisado por Ixentia",
         "anonymized": True,
         "pages": doc.page_count,
-        "year": _first_match(r"\b(20[0-2]\d)\b", pages[0] if pages else ""),
-        "installed_power_kw": _first_match(
-            r"potencia (?:total |prevista |instalada )[^\n]{0,60}?(\d+[.,]?\d*)\s*kW", full
-        ),
-        "itc_references": dict(sorted(itc_counts.items(), key=lambda item: -item[1])[:15]),
-        "structure": headings,
-        "voltage_drop_notes": voltage_drop,
+        "image_only_pages": image_only,
+        "documents": {key: bool(re.search(pattern, full)) for key, pattern in DOCUMENTS.items()},
+        "calculation_tool": {
+            "name": "Caneco BT" if caneco else None,
+            "version": caneco.group(1) if caneco else None,
+            "report_pages": sum(1 for page in pages if "Caneco BT" in page),
+        },
+        "supply": {
+            "earthing_system": earthing.group(1) if earthing else None,
+            "three_phase_400v": bool(re.search(r"\b400 ?V\b", full)),
+        },
+        "occupancy_persons": int(occupancy) if occupancy else None,
+        "itc_references": dict(itc_counts.most_common()),
+        "criteria": {
+            key: {"present": page is not None, "page": page}
+            for key, pattern in CRITERIA.items()
+            for page in [_page_of(pages, pattern)]
+        },
+        "toc_titles": _toc_titles(doc),
         "sha256": _sha256(path),
         "usage_note": "Ejemplo orientativo. No es norma ni prueba que una solución valga para otro proyecto.",
     }
 
 
 def main() -> None:
-    if not SOURCE_DIR.is_dir():
-        raise SystemExit("falta documentacion_pdf/")
-    (OUT_DIR / "cases").mkdir(parents=True, exist_ok=True)
-    rebt_path = SOURCE_DIR / REBT_FILE
-    if rebt_path.is_file():
-        index = build_rebt(rebt_path)
-        (OUT_DIR / "rebt_index.json").write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
-        itcs = sorted({chunk["itc"] for chunk in index["chunks"]})
-        print(f"REBT: {len(index['chunks'])} fragmentos, {len(itcs)} bloques")
-    for path in sorted(SOURCE_DIR.glob("*.pdf")):
-        if path.name == REBT_FILE:
-            continue
-        case = build_case(path)
-        (OUT_DIR / "cases" / f"{case['case_id']}.json").write_text(
+    rebt_path = next((path for path in REBT_CANDIDATES if path.is_file()), None)
+    if rebt_path is None:
+        raise SystemExit("falta REGLAMENTOS/reglamento.pdf")
+    if not CASES_DIR.is_dir():
+        raise SystemExit("falta PROYECTOS/")
+    cases_dir = OUT_DIR / "cases"
+    cases_dir.mkdir(parents=True, exist_ok=True)
+    index = build_rebt(rebt_path)
+    (OUT_DIR / "rebt_index.json").write_text(json.dumps(index, ensure_ascii=False), encoding="utf-8")
+    itcs = sorted({chunk["itc"] for chunk in index["chunks"]})
+    print(f"REBT ({rebt_path.parent.name}): {len(index['chunks'])} fragmentos, {len(itcs)} bloques")
+    for stale in cases_dir.glob("*.json"):
+        stale.unlink()
+    cases = [build_case(path) for path in sorted(CASES_DIR.glob("*.pdf"))]
+    titles = [case.pop("toc_titles") for case in cases]
+    shared = Counter(title for own in titles for title in set(own))
+    common = [title for title, count in shared.most_common() if count >= 2]
+    for case, own in zip(cases, titles, strict=True):
+        case["structure"] = [title for title in own if shared[title] >= 2]
+        (cases_dir / f"{case['case_id']}.json").write_text(
             json.dumps(case, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         print(f"Caso {case['case_id']}: {case['label']} ({case['pages']} páginas)")
+    print(f"Apartados comunes a dos o más proyectos: {len(common)}")
 
 
 if __name__ == "__main__":

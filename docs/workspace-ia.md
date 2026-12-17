@@ -16,14 +16,14 @@ Qué es real y qué es mock, en una línea: los doce especialistas calculan de v
 | Orquestador | `agent_app/application/orchestrator.py` | Convierte una instrucción en tareas, las ejecuta por niveles de dependencia, aplica límites y permite cancelar |
 | Acceso al PEM | `agent_app/application/pem_client.py` | Canje de token en identity y llamada mTLS a project-service |
 | API | `agent_app/presentation/workspace_routes.py` | Orquestaciones, tareas, propuestas, artefactos, normativa y catálogo |
-| Pantalla | `apps/web/src/pages/Workspace.tsx` | Explorador, área de trabajo y panel del orquestador |
+| Pantalla | `apps/web/src/pages/Workspace.tsx` | `proyecto.md` a la izquierda y asistente a la derecha |
 
 ## Los doce agentes
 
 | Fase | Agente | `agent_id` | Necesita verificado antes | Qué produce |
 | --- | --- | --- | --- | --- |
-| 1 | Requisitos | `requirements-engineer` | Nada | Huecos de datos, potencia instalada, si hace falta proyecto (ITC-BT-04) |
-| 1 | Normativa | `regulations` | Nada | ITC aplicables con cita, distinguiendo obligación y recomendación |
+| 1 | Requisitos | `requirements-engineer` | Nada | Huecos de datos, potencia instalada, si hace falta proyecto (ITC-BT-04, 3.1; bares, cafeterías y restaurantes siempre por ITC-BT-28, 1) y aviso de aforo en comercios y oficinas |
+| 1 | Normativa | `regulations` | Nada | ITC aplicables con cita, distinguiendo obligación y recomendación; ITC-BT-28 en pública concurrencia |
 | 2 | Diseño eléctrico | `electrical-design` | Requisitos y Normativa | Propuestas de protección (Ib ≤ In) |
 | 2 | Cálculo | `electrical-calculation` | Diseño | Propuestas de sección por caída de tensión e intensidad admisible; XML de Caneco (mock) |
 | 2 | CAD | `cad-unifilar` | Cálculo | Unifilar en DXF y DWG mock |
@@ -122,9 +122,13 @@ Se guardan en `agent_artifacts` (máximo 2 MB cada uno) con la versión del PEM.
 - `GET /api/v1/agents/knowledge/search?q=&itc=&limit=`: devuelve citas con documento, edición, ITC, apartado, páginas, extracto y tipo (`obligation`, `recommendation`, `informative`). `itc` tiene que ser `ITC-BT-NN`.
 - `GET /api/v1/agents/knowledge/sources`: estado del índice y registro de fuentes (`knowledge/regulations/fuentes.json`).
 
-El índice lo genera `scripts/build_knowledge.py` desde `documentacion_pdf/` y vive en `knowledge/generated/`. Ninguna de las dos carpetas va a Git (licencia del BOE y datos personales de los proyectos). En Docker, `./knowledge` se monta en agent-service en solo lectura. Sin índice, la búsqueda devuelve vacío y el agente de normativa lo avisa.
+El índice lo genera `scripts/build_knowledge.py` desde `REGLAMENTOS/reglamento.pdf` (REBT del BOE) y las fichas de casos desde `PROYECTOS/` (seis proyectos de baja tensión, todos de pública concurrencia). Todo vive en `knowledge/generated/`. Ninguna de esas carpetas va a Git (licencia del BOE y datos personales de los proyectos). En Docker, `./knowledge` se monta en agent-service en solo lectura. Sin índice, la búsqueda devuelve vacío y el agente de normativa lo avisa. El texto que va antes del primer apartado de una ITC se cita como «Inicio de la ITC».
 
-Evaluación: `knowledge/evaluation/regulatory_questions.json` tiene 9 preguntas con la ITC y el apartado esperados. Con el índice actual, las 9 aparecen entre los cinco primeros resultados. El test exige al menos el 80 %.
+Evaluación: `knowledge/evaluation/regulatory_questions.json` tiene 13 preguntas con la ITC y el apartado esperados. Con el índice actual, las 13 aparecen entre los cinco primeros resultados. El test exige al menos el 80 %.
+
+Las consultas fijas del agente de normativa están afinadas para que el primer resultado sea el apartado que contiene el requisito: ITC-BT-19 2.2.2 (p. 126), ITC-BT-24 3.5 (p. 154), ITC-BT-18 9 (p. 123), ITC-BT-15 3 (p. 111) y, en pública concurrencia, ITC-BT-28 1 (p. 184) y 3.1.1 (p. 186).
+
+La misma búsqueda se puede probar en Knowledge Studio, página Conocimiento.
 
 ## Conectores
 
@@ -132,10 +136,9 @@ Evaluación: `knowledge/evaluation/regulatory_questions.json` tiene 9 preguntas 
 
 ## Pantallas
 
-- **Workspace IA** (barra lateral, grupo General). Tres zonas:
-  - Explorador: proyecto, versión del PEM, árbol de cuadros y circuitos con sección y protección, y lista de ficheros con su modo.
-  - Área de trabajo con pestañas: Tareas (tarjetas por agente; al pulsar una se abre la ventana del agente con hallazgos, bloqueos, preguntas, citas y avisos), Cambios (diff antes → después, riesgo, motivo, entregables afectados, Aceptar y Rechazar), Artefacto (visor y descarga) y Normativa (buscador con citas).
-  - Panel del orquestador: conversación con las orquestaciones, plan, estado, cancelar, atajos e instrucción libre.
+- **Workspace IA** (barra lateral, grupo General). Dos zonas a altura de pantalla:
+  - Izquierda: `proyecto.md` en vista previa, sin pestañas. Se reescribe solo cuando cambian el PEM, las propuestas o los ficheros. Tareas, cambios, artefactos y normativa se consultan en los departamentos.
+  - Derecha: el asistente, con la anchura ajustable arrastrando el separador. El selector de modelo está al pie del chat y lista los modelos de Codex. En un expediente vacío el primer mensaje recoge las premisas; si falta alguna, el asistente la pide y no llama al modelo. Cuando están completas, crea el cuadro y los circuitos con los datos dichos y lanza a los doce agentes. A partir de ahí la conversación sale por la API de OpenAI: el modelo lee el proyecto y no lo modifica. Los atajos siguen lanzando el orquestador determinista.
 - **Departamentos.** Normativa, Diseño eléctrico y Equipos son pestañas nuevas. Cálculo y Diseño enseñan la tabla de circuitos del PEM y la revisión de cambios. Cálculo, CAD, Mediciones, Presupuesto y Documentación listan sus ficheros con visor. «Ejecutar agente» lanza ahora el especialista determinista a través del orquestador.
 - **Command Center.** Dos tarjetas nuevas: tareas de agentes (se refresca cada 5 s) y cambios pendientes de decisión.
 
@@ -148,12 +151,22 @@ Evaluación: `knowledge/evaluation/regulatory_questions.json` tiene 9 preguntas 
 - Entradas con Pydantic `extra="forbid"` y límites; salidas con `response_model`. Errores genéricos (403, 404, 409, 422, 429, 503).
 - El texto normativo recuperado es un dato: se cita y nunca se ejecuta. Los ficheros se muestran como texto (`<pre>`), sin HTML.
 
+## Premisas de arranque
+
+Las premisas dependen de la familia de instalación. La única lista escrita, y la única que usa el asistente, es la de pública concurrencia. Está en [patrones_proyectos_tipo.md](../knowledge/guides/patrones_proyectos_tipo.md), familia 3: objeto, trámite, uso de esa familia, titular, ingeniero, catastro, emplazamiento, suministro, superficies, simultaneidad indicada por el encargo, iluminación, emergencias, planos y receptores con potencia y longitud. Vivienda, industria y el resto no tienen lista. No se les aplica esta.
+
+`POST /api/v1/projects/{id}/premises` guarda esos datos. Con `apply: true` y la lista completa, y solo si el expediente aún no tiene circuitos, crea el cuadro general y un circuito por receptor, sin sección ni protección. Lo pueden hacer `admin` y `engineer`. Un expediente que ya tiene circuitos responde 409. El cuerpo lleva `extra: forbid`. El evento de auditoría solo dice que se aplicaron las premisas, sin el titular ni el catastro.
+
+El chat hace esa llamada mientras no hay circuitos, aunque OpenAI no esté configurado. El texto del usuario es un dato: se valida y no se ejecuta. Después `POST /api/v1/agents/orchestrations` recorre los doce agentes. Las secciones siguen siendo propuestas hasta que una persona las acepta. El coeficiente de simultaneidad queda como dato del encargo para la cifra a contratar; no reduce la potencia de los circuitos y no es un resultado del REBT.
+
 ## Qué falta
 
-- LLM en los especialistas. Hoy son deterministas; el `ClaudeProvider` existente no se usa en la orquestación.
+- LLM en los doce especialistas. Siguen siendo deterministas y no usan el modelo. El modelo solo entra en Knowledge Studio y, cuando el expediente ya tiene circuitos, en el chat.
 - «Pedir modificaciones» sobre una propuesta.
-- Crear o mover cuadros y circuitos mediante propuestas. Las operaciones tipadas solo cambian campos de circuitos existentes.
+- Crear o mover cuadros y circuitos mediante propuestas. El arranque por premisas crea el cuadro y los circuitos iniciales; las operaciones tipadas siguen cambiando solo campos de circuitos existentes.
 - Editar el uso del edificio desde la interfaz. El agente de requisitos lo pregunta si falta.
 - Eventos en tiempo real por WebSocket. La interfaz consulta cada 1 a 5 s.
 - Local Bridge y conectores reales; exportación de la memoria a DOCX/PDF; búsqueda vectorial; ingestión de CTE, RITE y normas UNE.
-- Biblioteca de casos históricos en la interfaz. Las fichas anonimizadas existen en `knowledge/generated/cases/`, pero ningún agente las usa todavía.
+- Premisas de las familias que no son pública concurrencia. La lista de arranque es solo la de esa familia. Las demás están reservadas en `knowledge/guides/patrones_proyectos_tipo.md` y no se rellenan por analogía.
+- Biblioteca de casos históricos en la interfaz. Las fichas anonimizadas existen en `knowledge/generated/cases/` y el patrón relleno (pública concurrencia) está en `knowledge/guides/patrones_proyectos_tipo.md`. La memoria técnica sigue ese índice. Las demás familias están solo estructuradas. Ningún agente consulta las fichas.
+- Meter los agentes configurables en este orquestador. Se prueban aparte, en Knowledge Studio, y no modifican el expediente. Ver [knowledge-security.md](knowledge-security.md).

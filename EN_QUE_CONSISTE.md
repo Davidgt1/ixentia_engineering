@@ -4,7 +4,7 @@ Ixentia Engineering es el centro de control de un proyecto eléctrico de baja te
 
 La idea es la de un editor de código con IA, pero para ingenieros eléctricos: el expediente es el «código», los agentes proponen cambios como un diff y el ingeniero decide qué entra.
 
-Se abre en el navegador en `https://localhost`. La dirección no cambia al moverse por las pantallas: la sesión vive en una cookie y la sección abierta vive en el navegador. Si se recarga la página, hay que volver a entrar.
+Se abre en el navegador en `https://localhost`. La dirección no cambia al moverse por las pantallas: la sesión vive en una cookie y la sección abierta vive en el navegador. Al recargar, la aplicación comprueba la sesión y entra de nuevo si la cookie sigue vigente.
 
 Las credenciales de este equipo no van en este documento. Están en `.env`.
 
@@ -21,38 +21,37 @@ Sirven para recorrer la interfaz. No describen una instalación real.
 
 ## Cómo se usa
 
-La barra lateral tiene tres grupos.
+La barra lateral tiene cuatro grupos. Se pliega a una columna de iconos.
 
 **General**
 
 - **Command Center.** El resumen de toda la cartera: cuántos proyectos hay, cuántos están validados por los doce agentes, cuántos trabajos esperan a una persona, las tareas de agentes en curso, los cambios propuestos sin decidir, la trazabilidad de requisitos, la potencia instalada, la actividad reciente de los agentes, el riesgo, el presupuesto, las incidencias y las alertas.
-- **Proyectos.** Una tarjeta por expediente, con el avance de validación (por ejemplo 5/12). Al abrirla, la primera pestaña es la cadena de departamentos. Las demás enseñan el unifilar, una vista 3D, los equipos, el presupuesto, la calidad y los documentos.
-- **Workspace IA.** La mesa de trabajo con el orquestador, en tres zonas. A la izquierda, el expediente: cuadros y circuitos con su sección y protección, la versión del modelo y los ficheros generados. En el centro, las tareas de cada agente (al pulsar una se ve su razonamiento resumido, hallazgos, citas y ficheros), los cambios propuestos con el antes y el después, el visor de ficheros y el buscador de normativa. A la derecha, la conversación con el orquestador: se le pide, por ejemplo, «Prepara el expediente completo» y reparte el trabajo entre los agentes.
+- **Proyectos.** Las tarjetas del workspace abierto. Al abrir una, la primera pestaña es la cadena de partes. Las demás enseñan el unifilar, una vista 3D, los equipos, el presupuesto, la calidad y los documentos. Crear un proyecto abre un workspace nuevo, aislado del resto, y deja el expediente vacío en el asistente.
+- **Workspace IA.** Dos zonas a la altura de la pantalla, como un editor. A la izquierda, el expediente en `proyecto.md`, en vista previa, y se reescribe cuando cambian los datos. A la derecha, el asistente: el modelo se elige al pie del cuadro de texto. La barra se pliega y deja solo los iconos. En un expediente sin circuitos el asistente pide las premisas de pública concurrencia; cuando están, crea el cuadro y los circuitos dichos y lanza a los doce agentes. Las premisas de las demás familias de instalación no están escritas. Tareas, cambios, ficheros y normativa se consultan en los departamentos.
 
-**Departamentos**
+**Expediente**
 
-Doce pestañas, una por agente. El punto de color junto a cada nombre es el estado de ese agente en el proyecto activo.
+Siete partes, las del proyecto de pública concurrencia: memoria, normativa, cálculos, alumbrado, planos, presupuesto y revisión. Cada una enseña el resumen de lo que han hecho sus especialistas, el historial de ese proyecto y lo que ha ido cambiando. No hay un cuadro para hablar con el agente: la conversación está solo en el Workspace. El punto de color es el estado de esa parte.
 
-| Fase | Departamento | De qué depende |
-| --- | --- | --- |
-| 1 Definición | Requisitos | De nada |
-| 1 Definición | Normativa | De nada |
-| 2 Diseño | Diseño eléctrico | De Requisitos y de Normativa |
-| 2 Diseño | Cálculo eléctrico | De Diseño eléctrico |
-| 2 Diseño | CAD unifilar | De Cálculo eléctrico |
-| 2 Diseño | Equipos | De Cálculo eléctrico |
-| 3 Cuantificación | Mediciones | De CAD unifilar y de Equipos |
-| 3 Cuantificación | Presupuesto | De Mediciones |
-| 4 Entrega | Documentación | De CAD unifilar y de Presupuesto |
-| 5 Control | QA técnico | De Documentación |
-| 5 Control | Impacto de revisión | De Documentación |
-| 6 Dirección | Ingeniero jefe | De QA técnico y de Impacto de revisión |
+| Parte | Qué se ve |
+| --- | --- |
+| Memoria | Datos del encargo y descripción. El estudio de seguridad y salud y el pliego no se redactan |
+| Normativa | Citas del agente. Una cita no declara cumplimiento |
+| Cálculos | Cuadro, circuitos, secciones y protecciones propuestas |
+| Alumbrado | Circuitos de alumbrado y emergencia. Sin estudio lumínico ni VEEI |
+| Planos | Unifilar. Sin planos de planta |
+| Presupuesto | Mediciones y partidas |
+| Revisión | Incoherencias, cambios y dictamen |
 
-En cada departamento se ve el trabajo de esa especialidad (la matriz de requisitos, el esquema, las longitudes, las partidas, los entregables, las incidencias, los cambios de revisión o el dictamen) y, a la derecha, el panel del agente: la instrucción, el botón de ejecutarlo, el último resultado y los botones **Verificar** y **Rechazar**.
+Los especialistas siguen siendo doce. Cada parte enseña su trozo de `proyecto.md`, el asistente para pedir cambios y un botón para aceptar ese trabajo. Una persona con permiso lo acepta; el modelo no escribe el expediente.
 
 **Supervisión**
 
-- **Agentes IA.** No ejecuta agentes. Muestra el estado: un diagrama de la jerarquía, una tabla de proyectos por departamento y el historial de trabajos con el comentario de quien revisó. Pulsar un nodo o una celda abre ese departamento en ese proyecto.
+- **Agentes IA.** Solo se mira. Los agentes son las siete partes del expediente: memoria, normativa, cálculos, alumbrado, planos, presupuesto y revisión. Muestra el grafo, la tabla por proyecto y el historial. Desde esa pantalla no se lanza ni se acepta nada.
+
+**Perfil**
+
+Nombre, usuario y contraseña. También se crea un workspace y se le cambia el nombre. Abrir un workspace deja la sesión en ese espacio.
 
 ## Qué decide la persona y qué decide el programa
 
@@ -73,7 +72,7 @@ Reglas que aplica el servidor, no solo la pantalla:
 - No se puede verificar un departamento si los anteriores de los que depende no están verificados.
 - Verificar y rechazar solo pueden hacerlo un administrador o un revisor. Un ingeniero puede lanzar el agente, pero no decidir.
 
-- Los agentes no cambian el expediente por su cuenta. Proponen un cambio (por ejemplo, subir la sección de C3 de 4 a 6 mm²) y solo un administrador o un revisor puede aceptarlo. Si el expediente cambió mientras tanto, la propuesta queda sustituida y no se aplica.
+- Los agentes no cambian el expediente por su cuenta. Proponen un cambio (por ejemplo, subir la sección de C3 de 4 a 6 mm²) y solo un administrador o un revisor puede aceptarlo. Si el expediente cambió mientras tanto, la propuesta queda sustituida y no se aplica. El cuadro y los circuitos iniciales de un expediente vacío salen de las premisas que ha escrito la persona, sin sección ni protección.
 - Aceptar un cambio sube la versión del expediente, deja constancia de quién lo propuso y quién lo aceptó, y marca para repetir los departamentos que dependían de ese dato.
 
 El proyecto es válido cuando los doce están verificados. Verificar al ingeniero jefe es el último paso. Esa validación es interna: no firma el proyecto ante un organismo ni sustituye el cálculo de un ingeniero.
@@ -84,7 +83,7 @@ Cada agente calcula con reglas fijas sobre el expediente, sin un modelo de lengu
 
 También generan ficheros: entrada para Caneco, unifilar en DXF, mediciones en CSV, presupuesto BC3, exportación a Menfis y borrador de memoria técnica.
 
-La base de conocimiento de baja tensión está en `knowledge/`: criterios de cálculo, plantilla de memoria, checklist de expediente y, en local, el índice del REBT y fichas de los proyectos tipo.
+La base de conocimiento de baja tensión está en `knowledge/`: criterios de cálculo con su origen (REBT, norma UNE o práctica), plantilla de memoria y checklist de expediente. El patrón relleno es el de pública concurrencia, sacado de seis proyectos reales (cuatro de restauración, que lo son siempre, y dos comercios —una óptica y un centro de audífonos— que también lo son porque la ocupación del REBT supera las 50 personas). Las premisas para empezar un expediente son las de esa familia y cambiarán con el tipo de instalación. El resto de familias está solo estructurado y no tiene lista de premisas. En local están el índice del REBT y las fichas anonimizadas de esos proyectos. De ellos se ha sacado, por ejemplo, que los bares y restaurantes siempre son de pública concurrencia (ITC-BT-28) y que esos proyectos justifican la caída de tensión total desde el origen, con 4 % en alumbrado y 6 % en fuerza.
 
 ## De qué está hecha
 
@@ -94,11 +93,11 @@ Es un sistema de microservicios. El navegador solo habla con Nginx (puertos 80 y
 | --- | --- |
 | identity-service | Usuarios, sesión y tokens |
 | project-service | Proyectos, cuadros, circuitos, equipos y entregables; el modelo del expediente con su versión y su historial de cambios |
-| document-service | Documentos subidos |
 | engineering-service | Cálculos y planos registrados |
 | budget-service | Partidas de presupuesto |
 | quality-service | Requisitos, incidencias y cambios de revisión |
-| agent-service | Los doce agentes, el orquestador, las propuestas de cambio, los ficheros generados, la búsqueda normativa y la validación humana |
+| agent-service | Los doce agentes, el orquestador, las propuestas de cambio, los ficheros generados, la búsqueda normativa, la validación humana y Knowledge Studio (agentes, skills, versiones y, si hay clave, la prueba con el modelo) |
+| document-service | Documentos del proyecto y la biblioteca de conocimiento de la organización |
 | integration-service | Llamadas a los conectores de fabricante |
 | audit-service | Auditoría |
 | notification-service | Avisos |
@@ -129,6 +128,7 @@ Este archivo es la explicación general. El resto está en `docs/`:
 - `docs/estado-actual.md`: qué está construido ahora.
 - `docs/agentes-y-validacion.md`: la jerarquía, los estados y la API de verificación.
 - `docs/workspace-ia.md`: orquestador, propuestas de cambio, ficheros y normativa.
+- `docs/knowledge-studio.md`, `docs/agent-management.md`, `docs/agent-skills.md`, `docs/document-ingestion.md`, `docs/knowledge-rag.md` y `docs/knowledge-security.md`: Knowledge Studio, agentes, skills, biblioteca, búsqueda y límites del modelo.
 - `docs/arquitectura.md` y `docs/estructura-del-repositorio.md`: servicios y carpetas.
 - `docs/frontend.md`: pantallas y estilos.
 - `docs/ciberseguridad.md`: controles aplicados. La norma es `SECURITY_GUIDELINES.md`.

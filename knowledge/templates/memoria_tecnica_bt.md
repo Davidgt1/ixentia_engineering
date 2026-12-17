@@ -1,25 +1,33 @@
 # Plantilla de memoria técnica de baja tensión
 
-Estructura que sigue el agente de documentación. Sale de los apartados que comparten los tres proyectos tipo y de la ITC-BT-04. Un apartado sin datos aprobados queda marcado como pendiente; no se rellena con valores inventados.
+Estructura que sigue el agente de documentación en proyectos de pública concurrencia. Sale del índice de los seis proyectos de esa familia (`guides/patrones_proyectos_tipo.md`) y de la ITC-BT-04. Las demás familias todavía no tienen índice. Un apartado sin datos aprobados queda marcado como pendiente; no se rellena con valores inventados. Titular y autor son datos personales y los completa el ingeniero.
 
-1. **Memoria**
-   1. Resumen de características (titular, emplazamiento, uso, potencia prevista, tensión, esquema de conexión a tierra).
+1. **Memoria descriptiva**
+   1. Titular de la instalación.
    2. Objeto del proyecto.
-   3. Reglamentación y normas consideradas (REBT e ITC aplicables, CTE, ordenanzas, normas de la distribuidora).
-   4. Emplazamiento de las instalaciones.
-   5. Potencia prevista (previsión de cargas, ITC-BT-10).
-   6. Descripción del local o edificio (uso, superficies, ocupación; pública concurrencia según ITC-BT-28).
-   7. Instalación de enlace: caja general de protección, línea general de alimentación, contadores, derivación individual (ITC-BT-12 a ITC-BT-17).
-   8. Instalación interior: cuadros, circuitos, canalizaciones y protecciones (ITC-BT-19 a ITC-BT-24).
-   9. Suministros complementarios y alumbrado de emergencia, si aplica (ITC-BT-28).
-   10. Puesta a tierra y red de equipotencialidad (ITC-BT-18).
-2. **Cálculos justificativos**
-   1. Tensión nominal y caídas de tensión máximas admisibles.
-   2. Fórmulas utilizadas.
-   3. Potencias por cuadro y circuito.
-   4. Secciones, intensidades y caídas de tensión (resultado del programa de cálculo con su versión).
-   5. Protecciones contra sobreintensidades y contactos indirectos.
-3. **Pliego de condiciones** (materiales, ejecución, pruebas, uso y mantenimiento).
-4. **Presupuesto** (capítulos, partidas, mediciones; exportación BC3 cuando proceda).
-5. **Planos** (situación, planta con canalizaciones, esquema unifilar).
-6. **Estudio básico de seguridad y salud**, si lo exige el alcance.
+   3. Autor del proyecto.
+   4. Emplazamiento.
+   5. Normativa aplicable (REBT e ITC, CTE, ordenanzas, normas de la distribuidora).
+2. **Descripción del local**
+   1. Superficies útiles.
+   2. Cálculo de aforo. CTE DB-SI para evacuación; para la ITC-BT-28, 1 persona por cada 0,8 m² (ITC-BT-28, 1).
+   3. Descripción de la instalación:
+      1. Necesidades eléctricas y previsión de cargas (ITC-BT-10).
+      2. Acometida y contratación.
+      3. Derivación individual y cuadro general de distribución (ITC-BT-15, ITC-BT-17).
+      4. Instalación interior: conductores (naturaleza, secciones, identificación), conexiones, tubos y canales, iluminación (ITC-BT-19 a ITC-BT-21).
+      5. Otros receptores.
+      6. Iluminación de emergencia (ITC-BT-28, 3.1).
+      7. Valor de eficiencia energética de la instalación (CTE DB-HE 3).
+      8. Protección contra contactos directos e indirectos (ITC-BT-24).
+      9. Protección contra sobrecargas y cortocircuitos (ITC-BT-22).
+      10. Puesta a tierra (ITC-BT-18).
+   4. Conclusiones.
+3. **Estudio lumínico** (anejo de la herramienta de iluminación).
+4. **Cálculos justificativos**
+   1. Fórmulas empleadas: densidades de corriente, caídas de tensión, cálculo de protecciones.
+   2. Resultados: informe del programa de cálculo con su versión (ficha de suministro, balance de potencias, unifilares, características de los circuitos, selectividad).
+5. **Estudio de seguridad y salud**.
+6. **Pliego de condiciones**.
+7. **Presupuesto** (partidas y resumen; exportación BC3 cuando proceda).
+8. **Planos** (situación, alumbrado, fuerza, esquemas unifilares).

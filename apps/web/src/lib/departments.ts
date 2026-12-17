@@ -5,6 +5,7 @@ import {
   Crown,
   FileStack,
   GitCompareArrows,
+  Lightbulb,
   Network,
   Package,
   PencilRuler,
@@ -188,6 +189,161 @@ export const BY_ID = Object.fromEntries(DEPARTMENTS.map((item) => [item.id, item
 
 export function isDepartment(value: string): value is DepartmentId {
   return value in BY_ID;
+}
+
+export type PartId = "memoria" | "normativa" | "calculos" | "alumbrado" | "planos" | "presupuesto" | "revision";
+
+export type Part = {
+  id: PartId;
+  name: string;
+  icon: typeof Network;
+  agents: DepartmentId[];
+  about: string;
+};
+
+export const PARTS: Part[] = [
+  {
+    id: "memoria",
+    name: "Memoria",
+    icon: FileStack,
+    agents: ["requirements-engineer", "documentation"],
+    about: "Titular, objeto, emplazamiento y descripción del local. El estudio de seguridad y salud y el pliego figuran en los expedientes de referencia y aquí no se redactan.",
+  },
+  {
+    id: "normativa",
+    name: "Normativa",
+    icon: BookOpen,
+    agents: ["regulations"],
+    about: "ITC que el agente ha citado para pública concurrencia. Citar una ITC no declara que la instalación cumpla el REBT.",
+  },
+  {
+    id: "calculos",
+    name: "Cálculos",
+    icon: Calculator,
+    agents: ["electrical-design", "electrical-calculation", "equipment"],
+    about: "Cuadro, circuitos, secciones y protecciones. La sección sigue siendo una propuesta hasta que una persona la acepta. El informe de Caneco es mock.",
+  },
+  {
+    id: "alumbrado",
+    name: "Alumbrado",
+    icon: Lightbulb,
+    agents: ["electrical-calculation"],
+    about: "Circuitos de alumbrado y de emergencia, y si el encargo dijo que ya estaban definidos. No hay estudio lumínico ni VEEI: no se inventan luminarias.",
+  },
+  {
+    id: "planos",
+    name: "Planos",
+    icon: Network,
+    agents: ["cad-unifilar"],
+    about: "Unifilar generado desde el cuadro y los circuitos. Los planos de planta de los expedientes de referencia no se dibujan.",
+  },
+  {
+    id: "presupuesto",
+    name: "Presupuesto",
+    icon: Wallet,
+    agents: ["measurement-engineer", "budget-engineer"],
+    about: "Mediciones y partidas salidas del unifilar y de la aparamenta. El BC3 y la exportación a Menfis son mock.",
+  },
+  {
+    id: "revision",
+    name: "Revisión",
+    icon: ShieldCheck,
+    agents: ["technical-qa", "revision-impact", "chief-engineer"],
+    about: "Lo que no cuadra, lo que ha cambiado y el dictamen. El proyecto queda válido cuando una persona ha verificado a los especialistas, no cuando el agente lo dice.",
+  },
+];
+
+export const PART_BY_ID = Object.fromEntries(PARTS.map((item) => [item.id, item])) as Record<PartId, Part>;
+
+export function isPart(value: string): value is PartId {
+  return value in PART_BY_ID;
+}
+
+export function partOf(agentId: DepartmentId): PartId {
+  return PARTS.find((item) => item.agents.includes(agentId))?.id ?? "revision";
+}
+
+export type WorkSignal = "idle" | "working" | "waiting" | "ready" | "fault";
+
+export const WORK_VIEW: Record<WorkSignal, { text: string; tone: "slate" | "amber" | "green" | "red" | "blue" }> = {
+  idle: { text: "Sin empezar", tone: "slate" },
+  working: { text: "Trabajando", tone: "blue" },
+  waiting: { text: "Pendiente de aprobación", tone: "amber" },
+  ready: { text: "En orden", tone: "green" },
+  fault: { text: "Con fallos", tone: "red" },
+};
+
+export function workSignal(
+  statuses: Record<DepartmentId, StatusKey>,
+  part: Part,
+  running: ReadonlySet<string>,
+  openCount = 0,
+): WorkSignal {
+  if (part.agents.some((id) => running.has(id))) {
+    return "working";
+  }
+  const values = part.agents.map((id) => statuses[id]);
+  if (values.some((item) => item === "rejected")) {
+    return "fault";
+  }
+  if (openCount > 0) {
+    return "waiting";
+  }
+  if (values.every((item) => item === "approved")) {
+    return "ready";
+  }
+  if (values.every((item) => item === "none")) {
+    return "idle";
+  }
+  return "waiting";
+}
+
+export function runningAgents(rows: { status: string; plan: string[]; tasks: { status: string; agent_id: string }[] }[]): Set<string> {
+  const ids = new Set<string>();
+  for (const item of rows) {
+    if (item.status !== "queued" && item.status !== "running") {
+      continue;
+    }
+    const active = item.tasks.filter((task) => task.status === "queued" || task.status === "running");
+    const source = active.length > 0 ? active.map((task) => task.agent_id) : item.plan;
+    for (const id of source) {
+      ids.add(id);
+    }
+  }
+  return ids;
+}
+
+export function signalKey(signal: WorkSignal): StatusKey {
+  if (signal === "working") {
+    return "outdated";
+  }
+  if (signal === "waiting") {
+    return "pending";
+  }
+  if (signal === "ready") {
+    return "approved";
+  }
+  if (signal === "fault") {
+    return "rejected";
+  }
+  return "none";
+}
+
+export function partStatus(statuses: Record<DepartmentId, StatusKey>, part: Part): StatusKey {
+  const values = part.agents.map((id) => statuses[id]);
+  if (values.every((item) => item === "approved")) {
+    return "approved";
+  }
+  if (values.some((item) => item === "rejected")) {
+    return "rejected";
+  }
+  if (values.some((item) => item === "outdated")) {
+    return "outdated";
+  }
+  if (values.some((item) => item === "pending") || values.some((item) => item === "approved")) {
+    return "pending";
+  }
+  return "none";
 }
 
 export type StatusKey = "none" | "pending" | "approved" | "rejected" | "outdated";

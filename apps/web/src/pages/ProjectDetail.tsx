@@ -15,7 +15,7 @@ import { Badge } from "../components/ui/badge";
 import { Card, CardHeader } from "../components/ui/card";
 import { Progress } from "../components/ui/progress";
 import { api, type Project } from "../lib/api";
-import { DEPARTMENTS, statusMap, verifiedCount, type DepartmentId } from "../lib/departments";
+import { DEPARTMENTS, PARTS, partStatus, statusMap, verifiedCount, type PartId, type StatusKey } from "../lib/departments";
 import { kilowatts, label } from "../lib/format";
 import {
   useBoards,
@@ -51,7 +51,7 @@ export function ProjectDetail({
 }: {
   projectId: string;
   onBack: () => void;
-  onDepartment: (id: DepartmentId) => void;
+  onDepartment: (id: PartId) => void;
 }) {
   const [tab, setTab] = useState<Tab>("validacion");
   const project = useQuery({
@@ -67,6 +67,7 @@ export function ProjectDetail({
   const changes = useChanges();
   const validations = useValidations();
   const statuses = statusMap(validations.data ?? [], projectId);
+  const parts = Object.fromEntries(PARTS.map((item) => [item.id, partStatus(statuses, item)])) as Record<PartId, StatusKey>;
   const done = verifiedCount(statuses);
   const valid = done === DEPARTMENTS.length;
   const data = project.data;
@@ -120,10 +121,10 @@ export function ProjectDetail({
         <Card className="p-5">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-[15px] font-semibold text-white">Validación por departamentos</h2>
+              <h2 className="text-[15px] font-semibold text-white">Partes del expediente</h2>
               <p className="text-xs text-mist">
-                El proyecto es válido cuando una persona verifica el trabajo de los doce agentes. Pulsa uno para ir a su
-                departamento.
+                Siete partes, las del expediente de pública concurrencia. Detrás siguen los especialistas. El proyecto es
+                válido cuando una persona los ha verificado todos.
               </p>
             </div>
             <span className="font-mono text-sm text-white">
@@ -131,7 +132,7 @@ export function ProjectDetail({
             </span>
           </div>
           <Progress className="mb-5" value={(done / DEPARTMENTS.length) * 100} tone={valid ? "green" : "amber"} />
-          <ValidationChain statuses={statuses} onOpen={onDepartment} />
+          <ValidationChain statuses={parts} onOpen={onDepartment} />
         </Card>
       ) : null}
       {tab === "unifilar" ? (

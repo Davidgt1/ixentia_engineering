@@ -11,9 +11,11 @@ La red Docker no se trata como zona de confianza. Cada servicio valida el token.
 ## Identidad
 
 - Firma RS256. Identity-service guarda la clave privada. El resto solo tiene la pública.
-- El navegador recibe el access token en cookie `HttpOnly; Secure; SameSite=Strict`, con audiencia `ixentia-edge`.
-- El refresh es opaco y de un solo uso.
-- Las peticiones que cambian estado exigen la cabecera `X-CSRF-Token`, pareja de la cookie legible `csrf_token`.
+- El navegador recibe el access token en cookie `HttpOnly; Secure; SameSite=Strict`, con audiencia `ixentia-edge`, 15 minutos y ruta `/`.
+- El refresh es opaco, de un solo uso, `HttpOnly; Secure; SameSite=Strict`, 7 días y ruta `/api/v1/auth`.
+- La cookie `csrf_token` es legible para el JavaScript, `Secure; SameSite=Strict`, 7 días y ruta `/`. Así una recarga puede renovar el acceso cuando el access token ya ha caducado. Las peticiones que cambian estado exigen la cabecera `X-CSRF-Token` con el mismo valor.
+- Al abrir la aplicación, el cliente llama a `GET /api/v1/auth/me`. Si recibe 401, `lib/api.ts` intenta un refresco y reintenta una vez. No guarda el JWT en `localStorage`.
+- Cada proyecto nuevo es una organización distinta. `POST /api/v1/auth/workspaces` la crea para el usuario del token y copia su rol; no acepta un `tenant_id` en el cuerpo. `POST /api/v1/auth/workspaces/{id}/open` cambia las cookies solo si ese usuario es miembro. Un identificador ajeno responde 404. El login vuelve al workspace más antiguo.
 - El cuerpo del login no dice quién es el usuario. Lo dice el token, con `sub` y `tenant_id`.
 - Cada lectura y escritura filtra por ese tenant. Los tests de fase comprueban que otro tenant recibe lista vacía o 404.
 - Contraseñas con Argon2id. `CHANGE_ME` no crea el administrador. Mínimo 12 caracteres, con letra y dígito.

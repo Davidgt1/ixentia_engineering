@@ -3,7 +3,30 @@ function csrfToken(): string {
   return part ? decodeURIComponent(part.split("=")[1] ?? "") : "";
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+export class ApiError extends Error {
+  constructor(public readonly status: number) {
+    super("Solicitud rechazada");
+  }
+}
+
+let refreshing: Promise<boolean> | null = null;
+
+function refreshSession(): Promise<boolean> {
+  if (!refreshing) {
+    refreshing = fetch("/api/v1/auth/refresh", {
+      method: "POST",
+      credentials: "include",
+      headers: { "X-CSRF-Token": csrfToken() },
+    })
+      .then((response) => response.ok)
+      .finally(() => {
+        refreshing = null;
+      });
+  }
+  return refreshing;
+}
+
+export async function api<T>(path: string, options: RequestInit = {}, retry = true): Promise<T> {
   const headers = new Headers(options.headers);
   if (options.body && !(options.body instanceof FormData) && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
@@ -13,8 +36,15 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     headers.set("X-CSRF-Token", csrfToken());
   }
   const response = await fetch(path, { ...options, headers, credentials: "include" });
+  const renewable = path !== "/api/v1/auth/login" && path !== "/api/v1/auth/refresh";
+  if (response.status === 401 && retry && renewable && (await refreshSession())) {
+    return api(path, options, false);
+  }
   if (!response.ok) {
-    throw new Error("Solicitud rechazada");
+    throw new ApiError(response.status);
+  }
+  if (response.status === 204) {
+    return undefined as T;
   }
   return (await response.json()) as T;
 }
@@ -215,12 +245,42 @@ export type Artifact = ArtifactRef & {
 
 export type ArtifactContent = Artifact & { content: string };
 
+export type PremisesLoad = {
+  name: string;
+  power_w: number;
+  length_m: number;
+  phases: number;
+};
+
+export type Premises = {
+  intent: string;
+  procedure: string;
+  building_use: string;
+  use_note: string;
+  holder: string;
+  author: string;
+  cadastral_ref: string;
+  place: string;
+  voltage_v: number | null;
+  phases: number | null;
+  earthing: string;
+  simultaneity: number | null;
+  area_m2: number | null;
+  public_area_m2: number | null;
+  lighting: string;
+  emergency: string;
+  plans: string;
+  loads: PremisesLoad[];
+  pending: string[];
+};
+
 export type Pem = {
   project: Project;
   boards: Board[];
   circuits: Circuit[];
   equipment: Equipment[];
   deliverables: Deliverable[];
+  premises?: Premises;
 };
 
 export type Connector = {
@@ -251,8 +311,33 @@ export type Validation = {
 };
 
 export type Me = {
+  email: string;
   display_name: string;
   role: string;
+  tenant_id: string;
+};
+
+export type Workspace = {
+  id: string;
+  name: string;
+  role: string;
+  current: boolean;
+};
+
+export type CodexModel = {
+  id: string;
+  label: string;
+  provider: string;
+  available: boolean;
+};
+
+export type WorkspaceChat = {
+  model: string;
+  text: string;
+  pem_version: number;
+  status?: "asking" | "started" | "answer";
+  orchestration_id?: string | null;
+  choices?: string[];
 };
 
 export type BudgetItem = {

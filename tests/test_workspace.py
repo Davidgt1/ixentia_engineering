@@ -274,6 +274,23 @@ def test_calculation_proposes_section_and_emits_mock_files() -> None:
     assert all('mock="true"' in item.content for item in output.files)
 
 
+def test_reference_project_patterns() -> None:
+    restaurant = copy.deepcopy(BASE_PEM)
+    restaurant["project"]["building_use"] = "restaurante"
+    context = specialists.TaskContext(task_id="t", project_id=PROJECT, pem=restaurant, kb=_kb())
+    requirements = specialists.requirements(context).result
+    assert any(item.code == "REQ_PROJECT" and "siempre" in item.message for item in requirements.findings)
+    assert ("ITC-BT-28", "alumbrado de evacuación una hora iluminancia lux") in specialists.ITC_PUBLIC
+    shop = specialists.TaskContext(task_id="t", project_id=PROJECT, pem=copy.deepcopy(BASE_PEM), kb=_kb())
+    result = specialists.requirements(shop).result
+    assert any(item.code == "REQ_OCCUPANCY" and "0.8 m²" in item.message for item in result.findings)
+    assert result.status == "completed"
+    report = specialists.documentation(shop).files[0].content
+    for heading in ("## 1. Memoria descriptiva", "## 3. Cálculos justificativos", "## 4. Documentos del expediente"):
+        assert heading in report
+    assert "pendiente de completar por el ingeniero" in report
+
+
 def test_knowledge_fixture_cites_and_classifies() -> None:
     kb = _kb()
     hits = kb.search("caída de tensión alumbrado instalaciones interiores")

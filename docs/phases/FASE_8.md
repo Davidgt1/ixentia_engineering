@@ -1,16 +1,16 @@
 # Fase 8
 
-Capa multiagente de `Ixentia_Engineering_Prompt_Maestro_Cursor.md`: doce agentes, PEM versionado, orquestador, propuestas de cambio, ficheros generados, normativa con citas y Workspace IA. El detalle está en `docs/workspace-ia.md`.
+Capa multiagente de `Ixentia_Engineering_Prompt_Maestro_Cursor.md`: doce agentes, PEM versionado, orquestador, propuestas de cambio, ficheros generados, normativa con citas y Workspace IA. El detalle vivo está en `docs/workspace-ia.md`. Después de esta fase, el Workspace pasó a dos zonas (`proyecto.md` y asistente), la sesión sobrevive a una recarga y un expediente vacío arranca con las premisas de pública concurrencia. Esas premisas no forman parte del cierre de la fase 8; están en `docs/estado-actual.md` y en `knowledge/guides/patrones_proyectos_tipo.md`. Las demás familias siguen sin lista.
 
 ## Criterios de aceptación del prompt maestro (sección 16)
 
 | # | Criterio | Estado |
 | --- | --- | --- |
-| 1 | Describir una instalación y crear un expediente | Parcial. El expediente se crea como antes; la descripción en lenguaje natural va al orquestador, que la clasifica por palabras clave. No extrae circuitos de texto libre |
+| 1 | Describir una instalación y crear un expediente | Hecho para pública concurrencia, en un incremento posterior. Proyectos crea el expediente. En el Workspace, las premisas de esa familia crean el cuadro y los circuitos dichos, sin sección. Otras familias no tienen premisas |
 | 2 | El orquestador convierte la petición en tareas visibles | Sí. Tareas con dependencias, estado y límites en Workspace IA y Command Center |
 | 3 | Requisitos y normativa devuelven resultados estructurados | Sí. `AgentResult` con `extra="forbid"` |
 | 4 | El usuario ve fuentes y citas del agente normativo | Sí, con ITC, apartado, página, edición y tipo (obligación, recomendación, informativo). Depende de que exista el índice local |
-| 5 | Diseño propone cuadros y circuitos | Parcial. Propone protecciones de los circuitos existentes. No crea cuadros ni circuitos |
+| 5 | Diseño propone cuadros y circuitos | Parcial. El cuadro y los circuitos iniciales salen de las premisas de pública concurrencia, no del agente de diseño. Ese agente sigue proponiendo protecciones de los circuitos que ya existen |
 | 6 | Cálculo genera un paquete de entrada mock identificado y, con software instalado, ejecuta el conector real | Mock sí (`caneco_entrada.mock.xml`). El conector real no existe |
 | 7 | CAD genera un artefacto de prueba y muestra si es real o mock | Sí. DXF interno y DWG mock |
 | 8 | Los agentes proponen cambios, no modifican en silencio | Sí. Los agentes no tienen escritura sobre el PEM |

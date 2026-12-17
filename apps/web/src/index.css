@@ -14,6 +14,32 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.sash,
+.sash::before,
+html.is-col-resize,
+html.is-col-resize * {
+  cursor: ew-resize !important;
+}
+
+html.is-col-resize,
+html.is-col-resize * {
+  user-select: none !important;
+}
+
+.sash {
+  position: relative;
+  touch-action: none;
+}
+
+.sash::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -8px;
+  right: -8px;
+}
+
 .grid-backdrop {
   background-color: #07111f;
   background-image:

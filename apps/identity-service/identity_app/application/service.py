@@ -135,10 +135,63 @@ async def authenticate(session: AsyncSession, email: str, password: str) -> tupl
     user.failed_attempts = 0
     user.locked_until = None
     await session.commit()
-    membership = await session.scalar(select(Membership).where(Membership.user_id == user.id))
+    membership = await session.scalar(
+        select(Membership)
+        .join(Organization, Organization.id == Membership.organization_id)
+        .where(Membership.user_id == user.id)
+        .order_by(Organization.created_at.asc())
+    )
     if membership is None:
         return None
     return user, membership
+
+
+async def add_workspace(session: AsyncSession, *, user_id: str, name: str, role: str) -> tuple[Organization, Membership]:
+    """Un workspace nuevo es una organización. El tenant sale de aquí, nunca del cuerpo de la petición."""
+    now = _now()
+    organization = Organization(
+        id=str(uuid4()),
+        name=name,
+        tenant_key=str(uuid4()),
+        subscription_plan="demo",
+        settings={},
+        created_at=now,
+    )
+    membership = Membership(
+        id=str(uuid4()),
+        user_id=user_id,
+        organization_id=organization.id,
+        role=role,
+        project_permissions={},
+    )
+    session.add(organization)
+    await session.flush()
+    session.add(membership)
+    await session.commit()
+    return organization, membership
+
+
+async def confirm_password(session: AsyncSession, user: User, password: str) -> bool:
+    now = _now()
+    if user.locked_until is not None and user.locked_until > now:
+        return False
+    try:
+        HASHER.verify(user.password_hash, password)
+    except VerifyMismatchError:
+        user.failed_attempts += 1
+        user.locked_until = locked_until(user.failed_attempts, now)
+        await session.commit()
+        return False
+    user.failed_attempts = 0
+    user.locked_until = None
+    return True
+
+
+async def replace_password(session: AsyncSession, user: User, password: str) -> None:
+    user.password_hash = HASHER.hash(password)
+    user.failed_attempts = 0
+    user.locked_until = None
+    await session.commit()
 
 
 def issue_access_token(user: User, membership: Membership, audience: str, ttl_seconds: int = 900) -> str:

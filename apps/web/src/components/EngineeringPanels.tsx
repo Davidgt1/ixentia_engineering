@@ -70,7 +70,15 @@ function value(field: string, raw: number | null | undefined): string {
   return `${raw.toLocaleString("es-ES")} ${FIELD_UNIT[field] ?? ""}`.trim();
 }
 
-export function ProposalReview({ projectId, compact = false }: { projectId: string; compact?: boolean }) {
+export function ProposalReview({
+  projectId,
+  compact = false,
+  agents,
+}: {
+  projectId: string;
+  compact?: boolean;
+  agents?: string[];
+}) {
   const client = useQueryClient();
   const me = useMe();
   const proposals = useProposals(projectId);
@@ -78,7 +86,7 @@ export function ProposalReview({ projectId, compact = false }: { projectId: stri
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const canReview = REVIEWERS.has(me.data?.role ?? "");
-  const rows = proposals.data ?? [];
+  const rows = (proposals.data ?? []).filter((item) => !agents || agents.includes(item.agent_id));
   const open = rows.filter((item) => item.status === "proposed");
   const closed = rows.filter((item) => item.status !== "proposed").slice(0, compact ? 3 : 20);
 
@@ -261,14 +269,17 @@ export function ArtifactList({
   selected,
   onSelect,
   agentId,
+  agentIds,
 }: {
   projectId: string;
   selected?: string;
   onSelect: (id: string) => void;
   agentId?: string;
+  agentIds?: string[];
 }) {
   const artifacts = useArtifacts(projectId);
-  const rows = (artifacts.data ?? []).filter((item) => !agentId || item.agent_id === agentId);
+  const allowed = agentIds ?? (agentId ? [agentId] : null);
+  const rows = (artifacts.data ?? []).filter((item) => !allowed || allowed.includes(item.agent_id));
   const latest = rows.filter((item, index) => rows.findIndex((other) => other.name === item.name) === index);
   return (
     <ul className="space-y-1">
@@ -289,7 +300,7 @@ export function ArtifactList({
           </button>
         </li>
       ))}
-      {latest.length === 0 ? <li className="px-2 py-1.5 text-xs text-mist">Sin artefactos. Lanza una orquestación.</li> : null}
+      {latest.length === 0 ? <li className="px-2 py-1.5 text-xs text-mist">Sin ficheros de esta parte.</li> : null}
     </ul>
   );
 }

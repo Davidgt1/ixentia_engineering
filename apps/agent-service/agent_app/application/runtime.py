@@ -15,7 +15,7 @@ from agent_app.domain.schema import AgentOutput
 
 ALLOWED_HOSTS = {"api.anthropic.com"}
 ACTIVE_AGENTS = {
-    "chief-engineer": ["requirements-engineer", "technical-qa", "documentation"],
+    "chief-engineer": ["chief-engineer", "requirements-engineer", "technical-qa", "documentation"],
     "requirements-engineer": ["requirements-engineer"],
     "regulations": ["electrical-standards"],
     "electrical-design": ["electrical-design"],

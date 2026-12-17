@@ -346,26 +346,81 @@ def menfis_export(pem: dict, lines: list[dict], total: float) -> ArtifactPayload
     )
 
 
+def _premise(pem: dict, key: str) -> str:
+    premises = pem.get("premises") if isinstance(pem.get("premises"), dict) else {}
+    return " ".join(str(premises.get(key) or "").split())
+
+
+def _yes(value: str) -> str:
+    if value == "si":
+        return "sí, aportado"
+    if value == "no":
+        return "no aportado"
+    return "pendiente de completar por el ingeniero"
+
+
 def technical_report(pem: dict, checks: list[CircuitCheck], citations: list[dict], total_w: int) -> ArtifactPayload:
     project = pem.get("project", {})
+    premises = pem.get("premises") if isinstance(pem.get("premises"), dict) else {}
+    pending = "pendiente de completar por el ingeniero"
+    holder = _premise(pem, "holder") or pending
+    author = _premise(pem, "author") or pending
+    intent = _premise(pem, "intent") or f"instalación eléctrica en baja tensión para «{project.get('name', '')}»"
+    place = _premise(pem, "place") or project.get("region") or "pendiente"
+    use = project.get("building_use") or "pendiente de definir"
+    if premises.get("use_note"):
+        use = f"{use} · {premises.get('use_note')}"
+    area = premises.get("area_m2")
+    public = premises.get("public_area_m2")
+    surfaces = pending
+    if isinstance(area, (int, float)):
+        surfaces = f"superficie útil {area:g} m²"
+        if isinstance(public, (int, float)):
+            surfaces += (
+                f"; atención al público {public:g} m². La ocupación orientativa a 0,8 m² por persona "
+                "no declara el cumplimiento de la ITC-BT-28"
+            )
+    factor = premises.get("simultaneity")
+    contracted = ""
+    if isinstance(factor, (int, float)) and not isinstance(factor, bool):
+        contracted = (
+            f" Coeficiente de simultaneidad indicado por el encargo: {factor:g}. "
+            f"Cifra orientativa a contratar: {total_w * float(factor) / 1000:.2f} kW. "
+            "No es un resultado del REBT; los circuitos se calculan con su potencia instalada."
+        )
     out = [
         f"# Memoria técnica (borrador) — {project.get('code', '')}",
         "",
-        "> Borrador generado por el agente de documentación a partir del PEM. Requiere revisión y firma.",
+        "> Borrador generado por el agente de documentación a partir del PEM. Requiere revisión y firma. "
+        "No declara que la instalación cumpla el REBT.",
         "",
-        "## 1. Objeto",
-        f"Instalación eléctrica en baja tensión para «{project.get('name', '')}».",
+        "## 1. Memoria descriptiva",
+        f"- Titular de la instalación: {holder}.",
+        f"- Objeto del proyecto: {intent}.",
+        f"- Autor del proyecto: {author}.",
+        f"- Emplazamiento: {place} ({project.get('country', '')}).",
+        f"- Referencia catastral: {_premise(pem, 'cadastral_ref') or pending}.",
+        "- Normativa aplicable: REBT e ITC complementarias; ver apartado 5.",
+        f"- Uso del local: {use}.",
+        f"- Superficies útiles y cálculo de aforo: {surfaces}.",
+        f"- Versión del modelo (PEM): v{project.get('pem_version', 0)}.",
         "",
-        "## 2. Datos generales",
-        f"- Tipo de proyecto: {project.get('project_type', '')}",
-        f"- Uso del edificio: {project.get('building_use') or 'pendiente de definir'}",
-        f"- Emplazamiento: {project.get('region') or 'pendiente'} ({project.get('country', '')})",
-        f"- Versión del modelo (PEM): v{project.get('pem_version', 0)}",
+        "## 2. Descripción de la instalación",
+        f"- Acometida, contratación y derivación individual: {pending}.",
+        f"- Cuadros: {', '.join(item.get('tag', '') for item in pem.get('boards', [])) or 'sin definir'}.",
+        f"- Potencia instalada: {total_w / 1000:.2f} kW (suma de circuitos, sin aplicar simultaneidad).{contracted}",
+        f"- Distribución de iluminación: {_yes(_premise(pem, 'lighting'))}.",
+        f"- Alumbrado de emergencia: {_yes(_premise(pem, 'emergency'))}.",
+        f"- Planos de planta: {_yes(_premise(pem, 'plans'))}.",
+        "- Protección contra contactos directos e indirectos: diferenciales de 30 mA donde corresponda "
+        "(ITC-BT-24) y puesta a tierra justificada (ITC-BT-18).",
         "",
-        "## 3. Previsión de potencia",
-        f"Suma de potencias de los circuitos: {total_w / 1000:.2f} kW (sin aplicar simultaneidad).",
+        "## 3. Cálculos justificativos",
+        "- Caídas de tensión: 3 % alumbrado y 5 % demás usos en la instalación interior (ITC-BT-19, 2.2.2), "
+        "compensables con la derivación individual.",
+        "- Sobrecargas: Ib ≤ In ≤ Iz. Cortocircuito: poder de corte ≥ Icc máxima y disparo con Icc mínima; "
+        "se verifican en el programa de cálculo.",
         "",
-        "## 4. Cuadros y circuitos",
         "| Circuito | P (W) | L (m) | Ib (A) | In (A) | S (mm²) | ΔU (%) | Límite (%) |",
         "| --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
@@ -377,7 +432,15 @@ def technical_report(pem: dict, checks: list[CircuitCheck], citations: list[dict
             f"{check.design_current_a:.2f} | {check.protection_a or '—'} | {check.section_mm2 or '—'} | "
             f"{'—' if check.voltage_drop_pct is None else f'{check.voltage_drop_pct:.2f}'} | {check.drop_limit_pct:g} |"
         )
-    out += ["", "## 5. Justificación normativa", ""]
+    out += [
+        "",
+        "## 4. Documentos del expediente",
+        "- Estudio de seguridad y salud, pliego de condiciones, presupuesto y planos (situación, alumbrado, "
+        "fuerza y esquemas unifilares): pendientes de sus agentes o del ingeniero.",
+        "",
+        "## 5. Justificación normativa",
+        "",
+    ]
     for item in citations:
         out.append(f"- {item['itc']} {item['section']} (p. {item['page_start']}): {item['excerpt']}")
     out += [

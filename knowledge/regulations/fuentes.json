@@ -1,6 +1,6 @@
 {
-  "version": 1,
-  "checked_at": "2026-12-11",
+  "version": 2,
+  "checked_at": "2026-12-16",
   "sources": [
     {
       "id": "rebt-boe-codigo-326",
@@ -15,6 +15,7 @@
       "status": "vigente_pendiente_de_verificar",
       "license": "CC BY-NC-ND 4.0",
       "ingested": true,
+      "input_file": "REGLAMENTOS/reglamento.pdf",
       "index_file": "generated/rebt_index.json",
       "notes": "Modificado, entre otros, por RD 1053/2014, RD 542/2020, RD 298/2021, RD 450/2022 y RD 145/2023, según la presentación del propio código."
     },
@@ -47,6 +48,30 @@
       "status": "licencia_requerida",
       "license": "Sujeta a licencia UNE. No se almacena.",
       "ingested": false
+    },
+    {
+      "id": "une-hd-60364-4-43",
+      "issuer": "UNE",
+      "title": "Instalaciones eléctricas de baja tensión. Protección para garantizar la seguridad. Protección contra sobreintensidades",
+      "document_type": "norma_tecnica",
+      "territory": "España",
+      "status": "licencia_requerida",
+      "license": "Sujeta a licencia UNE. No se almacena.",
+      "ingested": false,
+      "notes": "Origen de Ib ≤ In ≤ Iz e I2 ≤ 1,45·Iz que aplican los proyectos tipo. No citar como REBT."
+    },
+    {
+      "id": "proyectos-tipo-bt",
+      "issuer": "Terceros (anonimizado)",
+      "title": "Seis proyectos de locales de restauración y comercio",
+      "document_type": "proyecto_referencia",
+      "territory": "Comunidad de Madrid",
+      "status": "referencia",
+      "license": "Uso interno para extraer patrones. No se redistribuye.",
+      "ingested": true,
+      "input_file": "PROYECTOS/",
+      "index_file": "generated/cases/",
+      "notes": "Ejemplos, no norma. Resumen en guides/patrones_proyectos_tipo.md."
     }
   ]
 }

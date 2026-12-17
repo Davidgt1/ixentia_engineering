@@ -11,26 +11,33 @@ import {
   type NodeProps,
 } from "@xyflow/react";
 import { useMemo } from "react";
+import { proposalsFor } from "../components/AcceptWork";
 import { StatusDot } from "../components/ValidationChain";
 import { Badge } from "../components/ui/badge";
 import { Card, CardHeader } from "../components/ui/card";
 import { Progress } from "../components/ui/progress";
 import {
   BY_ID,
-  DEPARTMENTS,
-  isDepartment,
-  PHASES,
+  PARTS,
+  PART_BY_ID,
   STATUS_VIEW,
+  WORK_VIEW,
+  isDepartment,
+  partOf,
+  runningAgents,
+  signalKey,
   statusMap,
-  verifiedCount,
-  type DepartmentId,
+  workSignal,
+  type PartId,
   type StatusKey,
+  type WorkSignal,
 } from "../lib/departments";
-import { useProjects, useRuns, useValidations } from "../lib/queries";
+import { lightingCircuitTags } from "../lib/projectDocument";
+import { useOrchestrations, usePem, useProjects, useProposals, useRuns, useValidations } from "../lib/queries";
 import { cn } from "../lib/utils";
 import { ProjectSelect } from "./Department";
 
-type AgentData = { id: DepartmentId; status: StatusKey };
+type AgentData = { id: PartId; status: StatusKey; signal: WorkSignal };
 
 const BORDER: Record<StatusKey, string> = {
   none: "border-edge",
@@ -49,18 +56,18 @@ const EDGE: Record<StatusKey, string> = {
 };
 
 function AgentNode({ data }: NodeProps<Node<AgentData>>) {
-  const department = BY_ID[data.id];
-  const Icon = department.icon;
+  const part = PART_BY_ID[data.id];
+  const Icon = part.icon;
   return (
-    <div className={cn("w-48 cursor-pointer rounded-xl border bg-panel px-3 py-2.5", BORDER[data.status])}>
+    <div className={cn("w-44 rounded-xl border bg-panel px-3 py-2.5", BORDER[data.status])}>
       <Handle type="target" position={Position.Left} className="!bg-ai" />
       <div className="flex items-center gap-2">
         <Icon className="h-4 w-4 text-ai" />
-        <p className="text-sm font-medium text-white">{department.name}</p>
+        <p className="text-sm font-medium text-white">{part.name}</p>
       </div>
       <p className="mt-1 flex items-center gap-1.5 text-[11px] text-mist">
-        <StatusDot status={data.status} />
-        {STATUS_VIEW[data.status].text}
+        <StatusDot status={signalKey(data.signal)} pulse={data.signal === "working"} />
+        {WORK_VIEW[data.signal].text}
       </p>
       <Handle type="source" position={Position.Right} className="!bg-ai" />
     </div>
@@ -69,58 +76,61 @@ function AgentNode({ data }: NodeProps<Node<AgentData>>) {
 
 const nodeTypes = { agent: AgentNode };
 
-export function AgentsPage({
-  projectId,
-  onProject,
-  onDepartment,
-}: {
-  projectId: string;
-  onProject: (id: string) => void;
-  onDepartment: (id: DepartmentId, projectId?: string) => void;
-}) {
+export function AgentsPage({ projectId, onProject }: { projectId: string; onProject: (id: string) => void }) {
   const projects = useProjects();
   const validations = useValidations();
   const runs = useRuns();
+  const orchestrations = useOrchestrations(projectId);
+  const pem = usePem(projectId);
+  const proposals = useProposals(projectId);
   const rows = useMemo(() => validations.data ?? [], [validations.data]);
-  const statuses = useMemo(() => statusMap(rows, projectId), [rows, projectId]);
   const list = projects.data ?? [];
-  const validProjects = list.filter((project) => verifiedCount(statusMap(rows, project.id)) === DEPARTMENTS.length);
-  const pending = rows.filter((item) => item.status === "pending").length;
-  const rejected = rows.filter((item) => item.status === "rejected").length;
+  const running = runningAgents(orchestrations.data ?? []);
+  const selected = useMemo(() => {
+    const statuses = statusMap(rows, projectId);
+    const tags = lightingCircuitTags(pem.data);
+    return Object.fromEntries(
+      PARTS.map((part) => [
+        part.id,
+        workSignal(statuses, part, running, proposalsFor(part.id, part.agents, proposals.data ?? [], tags).length),
+      ]),
+    ) as Record<PartId, WorkSignal>;
+  }, [rows, projectId, running, proposals.data, pem.data]);
+  const readyProjects = list.filter((project) => readyCount(partSignals(rows, project.id, project.id === projectId ? selected : null)) === PARTS.length);
+  const waiting = list.reduce((sum, project) => sum + countSignal(partSignals(rows, project.id, project.id === projectId ? selected : null), "waiting"), 0);
+  const faults = list.reduce((sum, project) => sum + countSignal(partSignals(rows, project.id, project.id === projectId ? selected : null), "fault"), 0);
 
   const { nodes, edges } = useMemo(() => {
     const items: Node[] = [];
     const links: Edge[] = [];
-    const phases = Object.keys(PHASES).map(Number);
-    phases.forEach((phase) => {
-      const group = DEPARTMENTS.filter((item) => item.phase === phase);
-      group.forEach((item, index) => {
-        items.push({
-          id: item.id,
-          type: "agent",
-          position: { x: (phase - 1) * 250, y: 120 + (index - (group.length - 1) / 2) * 110 },
-          data: { id: item.id, status: statuses[item.id] },
-          draggable: false,
-        });
-        item.requires.forEach((source) => {
-          const color = EDGE[statuses[source]];
-          links.push({
-            id: `${source}-${item.id}`,
-            source,
-            target: item.id,
-            type: "smoothstep",
-            animated: statuses[source] === "approved",
-            style: { stroke: color, strokeWidth: 1.6 },
-            markerEnd: { type: MarkerType.ArrowClosed, color },
-          });
-        });
+    PARTS.forEach((part, index) => {
+      const signal = selected[part.id];
+      items.push({
+        id: part.id,
+        type: "agent",
+        position: { x: index * 210, y: 70 },
+        data: { id: part.id, status: signalKey(signal), signal },
+        draggable: false,
       });
+      if (index > 0) {
+        const source = PARTS[index - 1].id;
+        const color = EDGE[signalKey(selected[source])];
+        links.push({
+          id: `${source}-${part.id}`,
+          source,
+          target: part.id,
+          type: "smoothstep",
+          animated: selected[source] === "ready",
+          style: { stroke: color, strokeWidth: 1.6 },
+          markerEnd: { type: MarkerType.ArrowClosed, color },
+        });
+      }
     });
     return { nodes: items, edges: links };
-  }, [statuses]);
+  }, [selected]);
 
   const history = (runs.data ?? []).filter((run) => run.project_id === projectId);
-  const done = verifiedCount(statuses);
+  const done = countSignal(selected, "ready");
 
   return (
     <section className="space-y-5">
@@ -130,10 +140,10 @@ export function AgentsPage({
           <h1 className="mt-1 text-3xl font-semibold text-white">AI Agents Workspace</h1>
           <div className="mt-2 flex flex-wrap gap-2">
             <Badge tone="green">
-              {validProjects.length}/{list.length} proyectos validados
+              {readyProjects.length}/{list.length} proyectos validados
             </Badge>
-            <Badge tone="amber">{pending} por verificar</Badge>
-            <Badge tone="red">{rejected} rechazados</Badge>
+            <Badge tone="amber">{waiting} por verificar</Badge>
+            <Badge tone="red">{faults} con fallos</Badge>
           </div>
         </div>
         <ProjectSelect projects={list} value={projectId} onChange={onProject} />
@@ -141,15 +151,11 @@ export function AgentsPage({
 
       <Card className="overflow-hidden">
         <CardHeader
-          title="Jerarquía de validación"
-          subtitle="Cada departamento necesita los anteriores verificados. Pulsa un agente para abrir su departamento."
-          action={
-            <Badge tone={done === DEPARTMENTS.length ? "green" : "amber"}>
-              {done}/{DEPARTMENTS.length} verificados
-            </Badge>
-          }
+          title="Partes del expediente"
+          subtitle="Vista global de los siete agentes. Desde aquí no se lanza ni se acepta nada."
+          action={<Badge tone={done === PARTS.length ? "green" : "amber"}>{done}/{PARTS.length} en orden</Badge>}
         />
-        <div className="mt-3 h-[380px] border-t border-edge bg-night">
+        <div className="mt-3 h-[280px] border-t border-edge bg-night">
           <ReactFlow
             key={projectId}
             style={{ background: "transparent" }}
@@ -157,14 +163,13 @@ export function AgentsPage({
             edges={edges}
             nodeTypes={nodeTypes}
             fitView
-            fitViewOptions={{ padding: 0.12 }}
+            fitViewOptions={{ padding: 0.16 }}
             colorMode="dark"
             nodesConnectable={false}
-            onNodeClick={(_event, node) => {
-              if (isDepartment(node.id)) {
-                onDepartment(node.id);
-              }
-            }}
+            nodesDraggable={false}
+            elementsSelectable={false}
+            panOnDrag
+            zoomOnScroll
           >
             <Background variant={BackgroundVariant.Dots} gap={22} color="#1C3756" />
           </ReactFlow>
@@ -172,13 +177,13 @@ export function AgentsPage({
       </Card>
 
       <Card className="overflow-hidden">
-        <CardHeader title="Estado por proyecto y agente" subtitle="Verificación humana del último trabajo de cada agente" />
+        <CardHeader title="Estado por proyecto y agente" subtitle="Cada columna es una parte del expediente" />
         <div className="mt-3 overflow-x-auto">
           <table className="data-table">
             <thead>
               <tr>
                 <th>Proyecto</th>
-                {DEPARTMENTS.map((item) => (
+                {PARTS.map((item) => (
                   <th key={item.id} className="whitespace-nowrap">
                     {item.name}
                   </th>
@@ -188,30 +193,29 @@ export function AgentsPage({
             </thead>
             <tbody>
               {list.map((project) => {
-                const row = statusMap(rows, project.id);
-                const count = verifiedCount(row);
+                const signals = partSignals(rows, project.id, project.id === projectId ? selected : null);
+                const count = readyCount(signals);
                 return (
                   <tr key={project.id}>
                     <td className="whitespace-nowrap">
                       <span className="mr-2 font-mono text-electric">{project.code}</span>
                     </td>
-                    {DEPARTMENTS.map((item) => (
-                      <td key={item.id}>
-                        <button
-                          type="button"
-                          className="flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-200 hover:text-white"
-                          onClick={() => onDepartment(item.id, project.id)}
-                        >
-                          <StatusDot status={row[item.id]} />
-                          {STATUS_VIEW[row[item.id]].text}
-                        </button>
-                      </td>
-                    ))}
+                    {PARTS.map((item) => {
+                      const signal = signals[item.id];
+                      return (
+                        <td key={item.id}>
+                          <span className="flex items-center gap-1.5 whitespace-nowrap text-xs text-slate-200">
+                            <StatusDot status={signalKey(signal)} pulse={signal === "working"} />
+                            {WORK_VIEW[signal].text}
+                          </span>
+                        </td>
+                      );
+                    })}
                     <td className="min-w-40">
                       <div className="flex items-center justify-end gap-2">
-                        <Progress value={(count / DEPARTMENTS.length) * 100} tone={count === DEPARTMENTS.length ? "green" : "amber"} />
+                        <Progress value={(count / PARTS.length) * 100} tone={count === PARTS.length ? "green" : "amber"} />
                         <span className="font-mono text-xs text-white">
-                          {count}/{DEPARTMENTS.length}
+                          {count}/{PARTS.length}
                         </span>
                       </div>
                     </td>
@@ -229,11 +233,12 @@ export function AgentsPage({
           {history.map((run) => {
             const validation = rows.find((item) => item.run_id === run.id);
             const status: StatusKey = validation ? (validation.status as StatusKey) : "outdated";
-            const name = isDepartment(run.agent_id) ? BY_ID[run.agent_id].name : run.agent_id;
+            const part = isDepartment(run.agent_id) ? PART_BY_ID[partOf(run.agent_id)].name : run.agent_id;
+            const specialist = isDepartment(run.agent_id) ? BY_ID[run.agent_id].name : "";
             return (
               <li key={run.id} className="py-3">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="text-sm font-medium text-white">{name}</span>
+                  <span className="text-sm font-medium text-white">{specialist && specialist !== part ? `${part} · ${specialist}` : part}</span>
                   <span className="flex items-center gap-2">
                     <Badge tone={validation ? STATUS_VIEW[status].tone : "slate"}>
                       {validation ? STATUS_VIEW[status].text : "Sustituido"}
@@ -255,4 +260,24 @@ export function AgentsPage({
       </Card>
     </section>
   );
+}
+
+function partSignals(
+  rows: Parameters<typeof statusMap>[0],
+  projectId: string,
+  selected: Record<PartId, WorkSignal> | null,
+): Record<PartId, WorkSignal> {
+  if (selected && projectId) {
+    return selected;
+  }
+  const statuses = statusMap(rows, projectId);
+  return Object.fromEntries(PARTS.map((part) => [part.id, workSignal(statuses, part, new Set())])) as Record<PartId, WorkSignal>;
+}
+
+function readyCount(signals: Record<PartId, WorkSignal>): number {
+  return countSignal(signals, "ready");
+}
+
+function countSignal(signals: Record<PartId, WorkSignal>, signal: WorkSignal): number {
+  return PARTS.filter((part) => signals[part.id] === signal).length;
 }

@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from ixentia_sdk.events import EventEnvelope
 from ixentia_sdk.outbox import OutboxMessage
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -157,6 +158,7 @@ async def create_project(body: ProjectIn, request: Request, session: AsyncSessio
         region=body.region,
         building_use=body.building_use,
         pem_version=1,
+        premises_json={},
         status="draft",
         revision="A",
         created_at=now,
@@ -389,12 +391,114 @@ OPERATION_FIELDS = {
 APPROVERS = {"admin", "reviewer"}
 
 
+class LoadIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(min_length=1, max_length=80)
+    power_w: int = Field(ge=1, le=10_000_000)
+    length_m: int = Field(ge=1, le=100_000)
+    phases: int = Field(default=1)
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, value: str) -> str:
+        return _plain(value, 80)
+
+    @field_validator("phases")
+    @classmethod
+    def _phases(cls, value: int) -> int:
+        if value not in {1, 3}:
+            raise ValueError("fases")
+        return value
+
+
+class PremisesIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    apply: bool = False
+    intent: str = Field(default="", max_length=2000)
+    procedure: str = Field(default="", pattern="^(|legalizacion|ejecucion)$")
+    building_use: str = Field(default="", max_length=40)
+    use_note: str = Field(default="", max_length=40)
+    holder: str = Field(default="", max_length=200)
+    author: str = Field(default="", max_length=200)
+    cadastral_ref: str = Field(default="", max_length=30)
+    place: str = Field(default="", max_length=120)
+    voltage_v: int | None = None
+    phases: int | None = None
+    earthing: str = Field(default="", pattern="^(|TT|TN|IT)$")
+    simultaneity: float | None = Field(default=None, gt=0, le=1)
+    area_m2: float | None = Field(default=None, gt=0, le=100_000)
+    public_area_m2: float | None = Field(default=None, gt=0, le=100_000)
+    lighting: str = Field(default="", pattern="^(|si|no)$")
+    emergency: str = Field(default="", pattern="^(|si|no)$")
+    plans: str = Field(default="", pattern="^(|si|no)$")
+    loads: list[LoadIn] = Field(default_factory=list, max_length=40)
+
+    @field_validator("intent", "building_use", "use_note", "holder", "author", "place")
+    @classmethod
+    def _text(cls, value: str) -> str:
+        return _plain(value, 2000)
+
+    @field_validator("cadastral_ref")
+    @classmethod
+    def _cadastre(cls, value: str) -> str:
+        text = _plain(value, 30)
+        if text and re.fullmatch(r"[A-Za-z0-9]{7,30}", text) is None:
+            raise ValueError("catastro")
+        return text
+
+    @field_validator("voltage_v")
+    @classmethod
+    def _voltage(cls, value: int | None) -> int | None:
+        if value not in {None, 230, 400}:
+            raise ValueError("tension")
+        return value
+
+    @field_validator("phases")
+    @classmethod
+    def _board_phases(cls, value: int | None) -> int | None:
+        if value not in {None, 1, 3}:
+            raise ValueError("fases")
+        return value
+
+
+class LoadOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    name: str
+    power_w: int
+    length_m: int
+    phases: int
+
+
+class PremisesOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    intent: str = ""
+    procedure: str = ""
+    building_use: str = ""
+    use_note: str = ""
+    holder: str = ""
+    author: str = ""
+    cadastral_ref: str = ""
+    place: str = ""
+    voltage_v: int | None = None
+    phases: int | None = None
+    earthing: str = ""
+    simultaneity: float | None = None
+    area_m2: float | None = None
+    public_area_m2: float | None = None
+    lighting: str = ""
+    emergency: str = ""
+    plans: str = ""
+    loads: list[LoadOut] = Field(default_factory=list)
+    pending: list[str] = Field(default_factory=list)
+
+
 class PemOut(BaseModel):
     project: ProjectOut
     boards: list[BoardOut]
     circuits: list[CircuitOut]
     equipment: list[EquipmentOut]
     deliverables: list[DeliverableOut]
+    premises: PremisesOut
 
 
 class OperationIn(BaseModel):
@@ -448,22 +552,212 @@ def _checked_value(operation: str, value: float) -> float | int:
     return int(value)
 
 
-@router.get("/api/v1/projects/{project_id}/pem", response_model=PemOut)
-async def get_pem(project_id: str, request: Request, session: AsyncSession = Depends(get_session)) -> PemOut:
-    principal = _principal(request)
-    tenant_id = str(principal["tenant_id"])
-    await bind_tenant(session, tenant_id)
-    project = await _project(session, tenant_id, project_id)
-    boards = await list_boards(project_id, request, session)
-    circuits = await list_circuits(project_id, request, session)
-    equipment = await list_equipment(project_id, request, session)
-    deliverables = await list_deliverables(project_id, request, session)
+_OCCUPANCY = frozenset({"comercio", "oficinas", "sanitario", "comercio_sanitario"})
+_LIGHT = ("alumbrado", "iluminacion", "iluminación", "luminaria", "emergencia")
+_OBJETO = "Objeto: qué quiere el cliente, en una frase"
+_TRAMITE = "Trámite: legalización o ejecución"
+_USO = "Uso: bar, restaurante, cafetería, hotel, comercio, oficina u óptica (pública concurrencia)"
+_TITULAR = "Titular: nombre del titular de la instalación"
+_INGENIERO = "Ingeniero: nombre de quien firma el proyecto"
+_CATASTRO = "Referencia catastral: de 7 a 30 letras o números"
+_LUGAR = "Emplazamiento: municipio"
+_SUMINISTRO = "Suministro: 230 V monofásico o 400 V trifásico, y tierra TT, TN o IT"
+_SIMULT = "Simultaneidad: coeficiente entre 0 y 1, según cómo vayan a funcionar los equipos"
+_AREA = "Superficie útil: metros cuadrados del local"
+_PUBLICO = "Público: metros cuadrados de atención al público, sin pasillos ni servicios"
+_LUZ = "Iluminación: sí o no, si arquitectura ya dio la distribución de luminarias"
+_EMERG = "Emergencias: sí o no, si el alumbrado de emergencia ya está definido"
+_PLANOS = "Planos: sí o no, si hay plano de planta con mecanismos y alumbrado"
+_CARGAS = "Receptores: una línea por equipo, como «- horno 7000 W 12 m»"
+_FASES = "Receptores: el suministro es monofásico y hay un equipo trifásico; unifica las fases"
+
+
+def _plain(value: object, limit: int) -> str:
+    return " ".join(str(value or "").replace("#", " ").replace("`", " ").split())[:limit]
+
+
+def _pending(body: PremisesIn) -> list[str]:
+    lines: list[str] = []
+    if len(body.intent) < 10:
+        lines.append(_OBJETO)
+    if body.procedure not in {"legalizacion", "ejecucion"}:
+        lines.append(_TRAMITE)
+    if len(body.building_use) < 2:
+        lines.append(_USO)
+    if len(body.holder) < 2:
+        lines.append(_TITULAR)
+    if len(body.author) < 2:
+        lines.append(_INGENIERO)
+    if re.fullmatch(r"[A-Za-z0-9]{7,30}", body.cadastral_ref) is None:
+        lines.append(_CATASTRO)
+    if len(body.place) < 2:
+        lines.append(_LUGAR)
+    if body.voltage_v not in {230, 400} or body.phases not in {1, 3} or body.earthing not in {"TT", "TN", "IT"}:
+        lines.append(_SUMINISTRO)
+    elif (body.voltage_v == 230 and body.phases != 1) or (body.voltage_v == 400 and body.phases != 3):
+        lines.append(_SUMINISTRO)
+    if body.simultaneity is None:
+        lines.append(_SIMULT)
+    if body.area_m2 is None:
+        lines.append(_AREA)
+    if body.building_use.lower() in _OCCUPANCY and body.public_area_m2 is None:
+        lines.append(_PUBLICO)
+    if body.lighting not in {"si", "no"}:
+        lines.append(_LUZ)
+    if body.emergency not in {"si", "no"}:
+        lines.append(_EMERG)
+    if body.plans not in {"si", "no"}:
+        lines.append(_PLANOS)
+    if not body.loads:
+        lines.append(_CARGAS)
+    elif body.phases == 1 and any(item.phases == 3 for item in body.loads):
+        lines.append(_FASES)
+    return lines
+
+
+def _stored(body: PremisesIn) -> dict:
+    data = body.model_dump()
+    data.pop("apply", None)
+    return data
+
+
+def _premises_out(raw: object) -> PremisesOut:
+    data = raw if isinstance(raw, dict) else {}
+    try:
+        body = PremisesIn.model_validate({**_stored_defaults(), **data, "apply": False})
+    except Exception:
+        body = PremisesIn()
+    return PremisesOut(**_stored(body), pending=_pending(body))
+
+
+def _stored_defaults() -> dict:
+    return PremisesIn().model_dump()
+
+
+def _pem_out(
+    project: Project,
+    boards: list[BoardOut],
+    circuits: list[CircuitOut],
+    equipment: list[EquipmentOut],
+    deliverables: list[DeliverableOut],
+) -> PemOut:
     return PemOut(
         project=_to_project(project),
         boards=boards,
         circuits=circuits,
         equipment=equipment,
         deliverables=deliverables,
+        premises=_premises_out(project.premises_json),
+    )
+
+
+@router.post("/api/v1/projects/{project_id}/premises", response_model=PemOut)
+async def save_premises(
+    project_id: str, body: PremisesIn, request: Request, session: AsyncSession = Depends(get_session)
+) -> PemOut:
+    principal = _principal(request)
+    _require_writer(principal)
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    project = await _project(session, tenant_id, project_id)
+    if body.apply and _pending(body):
+        raise HTTPException(status_code=422, detail="Datos no validos")
+    circuits = (
+        await session.scalars(select(Circuit).where(Circuit.project_id == project_id, Circuit.tenant_id == tenant_id))
+    ).all()
+    boards = (
+        await session.scalars(select(Board).where(Board.project_id == project_id, Board.tenant_id == tenant_id))
+    ).all()
+    if body.apply and circuits:
+        raise HTTPException(status_code=409, detail="Conflicto")
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    project.premises_json = _stored(body)
+    if body.building_use:
+        project.building_use = body.building_use[:40]
+    if body.place:
+        project.region = body.place[:80]
+    project.updated_at = now
+    if body.apply:
+        board = boards[0] if boards else None
+        if board is not None and (
+            board.voltage_v != body.voltage_v or board.phases != body.phases or board.earthing_system != body.earthing
+        ):
+            raise HTTPException(status_code=409, detail="Conflicto")
+        if board is None:
+            board = Board(
+                id=str(uuid4()),
+                tenant_id=tenant_id,
+                project_id=project_id,
+                tag="CGD",
+                name="Cuadro general",
+                voltage_v=int(body.voltage_v or 0),
+                phases=int(body.phases or 0),
+                earthing_system=body.earthing,
+            )
+            session.add(board)
+        for index, load in enumerate(body.loads, start=1):
+            phases = 1 if body.phases == 1 else load.phases
+            session.add(
+                Circuit(
+                    id=str(uuid4()),
+                    tenant_id=tenant_id,
+                    project_id=project_id,
+                    board_id=board.id,
+                    tag=f"C{index}",
+                    description=load.name,
+                    load_type="lighting" if any(word in load.name.lower() for word in _LIGHT) else "power",
+                    voltage_v=230 if phases == 1 else int(body.voltage_v or 0),
+                    phases=phases,
+                    power_w=load.power_w,
+                    length_m=load.length_m,
+                    section_mm2=None,
+                    protection_a=None,
+                    conductor="Cu",
+                )
+            )
+        project.pem_version += 1
+        envelope = EventEnvelope(
+            event_id=uuid4(),
+            event_type="audit.action.recorded",
+            event_version=1,
+            occurred_at=now,
+            tenant_id=principal["tenant_id"],
+            actor_id=str(principal["sub"]),
+            correlation_id=uuid4(),
+            producer="project-service",
+            payload={"action": "project.premises_applied", "project_id": project.id},
+        )
+        session.add(
+            OutboxMessage(
+                id=str(envelope.event_id),
+                event_type=envelope.event_type,
+                body=envelope.model_dump(mode="json"),
+                created_at=now,
+                published_at=None,
+            )
+        )
+    await session.commit()
+    return _pem_out(
+        project,
+        await list_boards(project_id, request, session),
+        await list_circuits(project_id, request, session),
+        await list_equipment(project_id, request, session),
+        await list_deliverables(project_id, request, session),
+    )
+
+
+@router.get("/api/v1/projects/{project_id}/pem", response_model=PemOut)
+async def get_pem(project_id: str, request: Request, session: AsyncSession = Depends(get_session)) -> PemOut:
+    principal = _principal(request)
+    tenant_id = str(principal["tenant_id"])
+    await bind_tenant(session, tenant_id)
+    project = await _project(session, tenant_id, project_id)
+    return _pem_out(
+        project,
+        await list_boards(project_id, request, session),
+        await list_circuits(project_id, request, session),
+        await list_equipment(project_id, request, session),
+        await list_deliverables(project_id, request, session),
     )
 
 
